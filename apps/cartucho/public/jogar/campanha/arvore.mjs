@@ -33,12 +33,12 @@ function drawConnections(graph, overlay, levels, cards) {
         const source = cards.get(prerequisite).card;
         const from = source.getBoundingClientRect();
         const to = cards.get(key).card.getBoundingClientRect();
-        const x1 = from.left + from.width / 2 - area.left;
-        const x2 = to.left + to.width / 2 - area.left;
+        const x1 = Math.round(from.left + from.width / 2 - area.left);
+        const x2 = Math.round(to.left + to.width / 2 - area.left);
         const y1 = from.bottom - area.top;
         const y2 = to.top - area.top;
         const rowBottom = source.parentElement.getBoundingClientRect().bottom - area.top;
-        const mid = (rowBottom + y2) / 2;
+        const mid = Math.round((rowBottom + y2) / 2);
         const path = document.createElementNS(svgNamespace, 'path');
         path.setAttribute('d', `M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`);
         connections.push(path);
@@ -52,6 +52,46 @@ export function createUpgradeTree(scroller, balance, purchase) {
   const cards = new Map();
   const dialog = scroller.closest('dialog');
   let scrollTop = 0;
+  let active;
+  let closeTimer;
+
+  function positionPopover() {
+    if (!active) return;
+    const { trigger, popover } = active;
+    const anchor = trigger.getBoundingClientRect();
+    const viewport = scroller.getBoundingClientRect();
+    if (anchor.bottom <= viewport.top || anchor.top >= viewport.bottom) {
+      popover.hidePopover();
+      return;
+    }
+    const { width, height } = popover.getBoundingClientRect();
+    const below = anchor.bottom + 6;
+    const top = below + height < innerHeight - 8 ? below : anchor.top - height - 6;
+    popover.style.top = Math.max(8, top) + 'px';
+    popover.style.left = Math.max(8, Math.min(innerWidth - width - 8,
+      anchor.left + (anchor.width - width) / 2)) + 'px';
+  }
+
+  function showPopover(node) {
+    clearTimeout(closeTimer);
+    if (active !== node) {
+      active?.popover.hidePopover();
+      active = node;
+      node.popover.showPopover();
+    }
+    positionPopover();
+  }
+
+  function queueClose(node) {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (active === node && !node.card.matches(':hover') && !node.popover.matches(':focus-within')) {
+        node.popover.hidePopover();
+      }
+    }, 160);
+  }
+
+  window.addEventListener('resize', positionPopover);
   try {
     const saved = Number(localStorage.getItem(scrollKey));
     if (Number.isFinite(saved) && saved >= 0) scrollTop = saved;
@@ -62,6 +102,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
   scroller.addEventListener('scroll', () => {
     if (!dialog.open) return;
     scrollTop = scroller.scrollTop;
+    positionPopover();
   });
   function saveScroll() {
     try {
@@ -71,21 +112,35 @@ export function createUpgradeTree(scroller, balance, purchase) {
     }
   }
   scroller.addEventListener('scrollend', saveScroll);
-  dialog.addEventListener('close', saveScroll);
+  dialog.addEventListener('close', () => {
+    active?.popover.hidePopover();
+    saveScroll();
+  });
   window.addEventListener('pagehide', saveScroll);
 
   function createCard(key) {
     const upgrade = UPGRADES[key];
-    const card = element('article', 'tree-card');
-    const heading = element('h4', 'tree-card-title', upgrade.name);
-    heading.tabIndex = -1;
+    const card = element('div', 'tree-card');
+    const trigger = element('button', 'tree-talent');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-label', upgrade.name);
+    trigger.setAttribute('aria-expanded', 'false');
     const art = element('img', 'tree-card-art');
     art.src = './arte/talentos-a/' + key + '.webp';
     art.alt = '';
     art.width = 48;
     art.height = 48;
-    heading.prepend(art);
-    card.append(heading, element('p', 'tree-card-effect', upgrade.description));
+    trigger.append(art);
+
+    const popover = element('section', 'tree-popover');
+    popover.setAttribute('popover', 'auto');
+    popover.id = 'talento-detalhes-' + key;
+    const heading = element('h4', 'tree-card-title', upgrade.name);
+    heading.id = 'talento-nome-' + key;
+    popover.setAttribute('aria-labelledby', heading.id);
+    trigger.setAttribute('aria-controls', popover.id);
+    popover.append(heading, element('p', 'tree-card-effect', upgrade.description));
+    card.append(trigger, popover);
 
     const requirements = new Map();
     if (upgrade.requires.length) {
@@ -102,14 +157,15 @@ export function createUpgradeTree(scroller, balance, purchase) {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           const target = cards.get(parent);
-          target.heading.focus({ preventScroll: true });
-          target.card.scrollIntoView({ block: 'start' });
+          target.card.scrollIntoView({ block: 'center' });
+          target.trigger.focus({ preventScroll: true });
+          showPopover(target);
         });
         item.append(link);
         list.append(item);
         requirements.set(parent, link);
       }
-      card.append(list);
+      popover.append(list);
     }
 
     const footer = element('div', 'tree-card-footer');
@@ -122,9 +178,31 @@ export function createUpgradeTree(scroller, balance, purchase) {
       if (button.getAttribute('aria-disabled') === 'false') purchase(key);
     });
     footer.append(status, button);
-    card.append(footer);
+    popover.append(footer);
+    const node = { card, trigger, popover, status, button, requirements };
+    card.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') showPopover(node);
+    });
+    card.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse') queueClose(node);
+    });
+    popover.addEventListener('pointerenter', () => clearTimeout(closeTimer));
+    popover.addEventListener('pointerleave', () => queueClose(node));
+    trigger.addEventListener('click', () => showPopover(node));
+    trigger.addEventListener('focus', () => {
+      if (trigger.matches(':focus-visible')) showPopover(node);
+    });
+    card.addEventListener('focusout', event => {
+      if (!card.contains(event.relatedTarget) && active === node && !card.matches(':hover')) {
+        popover.hidePopover();
+      }
+    });
+    popover.addEventListener('beforetoggle', event => {
+      trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+      if (event.newState === 'closed' && active === node) active = undefined;
+    });
     card.id = 'talento-' + key;
-    cards.set(key, { card, heading, status, button, requirements });
+    cards.set(key, node);
     return card;
   }
 
@@ -155,7 +233,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     },
     update(state) {
       balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
-      for (const [key, { card, status, button, requirements }] of cards) {
+      for (const [key, { card, trigger, status, button, requirements }] of cards) {
         const bought = state.upgrades.includes(key);
         const missing = new Set(missingPrerequisites(state, key));
         for (const [parent, link] of requirements) {
@@ -175,6 +253,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
         button.textContent = bought ? 'Adquirida' : 'Comprar';
         button.setAttribute('aria-label', bought ? UPGRADES[key].name + ' adquirida' : 'Comprar ' + UPGRADES[key].name);
         card.classList.toggle('is-bought', bought);
+        trigger.setAttribute('aria-label', bought ? UPGRADES[key].name + ', adquirida' : UPGRADES[key].name);
       }
     },
   };
