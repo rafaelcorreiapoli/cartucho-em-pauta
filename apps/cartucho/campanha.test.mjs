@@ -1,5 +1,5 @@
 import { rewardSize } from './public/jogar/campanha/batalha.mjs';
-import { fitTreeCamera } from './public/jogar/campanha/arvore.mjs';
+import { branchLevels } from './public/jogar/campanha/arvore.mjs';
 import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
@@ -288,18 +288,22 @@ test('ranged attacks release on the attack frame and hit only after projectile t
   assert.equal(forward.y, backward.y);
 });
 
-test('the full tree overview fits every talent including labels at desktop sizes', () => {
-  for (const [width, height] of [[1024, 600], [1280, 720], [1440, 900], [2560, 1440]]) {
-    const camera = fitTreeCamera(width, height);
-    for (const node of Object.values(UPGRADES)) {
-      const x = (node.x - camera.x) * camera.zoom + width / 2;
-      const y = (node.y - camera.y) * camera.zoom + height / 2;
-      assert.ok(x - 150 * camera.zoom >= 49);
-      assert.ok(x + 150 * camera.zoom <= width - 49);
-      assert.ok(y - 150 * camera.zoom >= 149);
-      assert.ok(y + 150 * camera.zoom <= height - 79);
-      for (const prerequisite of node.requires) {
-        assert.equal(UPGRADES[prerequisite].category, node.category);
+test('the vertical tree includes each talent below its prerequisites in the same branch', () => {
+  const displayed = new Map();
+  for (const category of new Set(Object.values(UPGRADES).map(node => node.category))) {
+    for (const [index, keys] of branchLevels(category).entries()) {
+      for (const key of keys) {
+        assert.equal(UPGRADES[key].category, category);
+        assert.equal(displayed.has(key), false);
+        displayed.set(key, index);
+      }
+    }
+  }
+  assert.equal(displayed.size, Object.keys(UPGRADES).length);
+  for (const [key, node] of Object.entries(UPGRADES)) {
+    for (const parent of node.requires) {
+      if (UPGRADES[parent].category === node.category) {
+        assert.ok(displayed.get(parent) < displayed.get(key));
       }
     }
   }
