@@ -3,6 +3,7 @@ import { fitTreeCamera } from './public/jogar/campanha/arvore.mjs';
 import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, ELITE_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
+import { access } from 'node:fs/promises';
 import { test } from 'node:test';
 import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
@@ -327,7 +328,6 @@ test('professor magic slows nearby enemies without affecting distant enemies', (
 });
 
 test('every unit, building and talent has a distinct packaged artwork', async () => {
-  const { access } = await import('node:fs/promises');
   assert.equal(Object.keys(BUILDINGS).length, 7);
   assert.equal(new Set(Object.values(BUILDINGS).map(building => building.art)).size, 7);
   for (const kind of Object.keys(BUILDINGS)) {
