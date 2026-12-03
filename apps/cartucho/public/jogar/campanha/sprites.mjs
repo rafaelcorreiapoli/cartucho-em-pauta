@@ -30,10 +30,24 @@ export const RIGHT_SPRITES = {
   magic: { file: 'tropa-magia.webp', columns: 4, rows: 4, walkFrames: 4, actionFrames: 2, deathFrames: 2, size: 39, factionRows: true },
 };
 
+// The atlas files are packed facing right, like the original troop sheets.
+export const ELITE_SPRITES = {
+  guardiao: sheet('caminhoneiro', 43, [.32, .4]),
+  motociateiro: sheet('motociateiro', 39, [.35, .39]),
+  fiscal: sheet('fiscal', 39, [.37, .53]),
+  profeta: sheet('profeta', 39, [.34, .51]),
+  relator: sheet('faria-limer', 40, [.32, .39]),
+};
+
+const RIGHT_ELITES = Object.fromEntries(Object.entries(ENEMY_ELITES).map(([kind, elite]) =>
+  [elite.equivalent, ELITE_SPRITES[kind]]));
+
 export function unitSprite(kind, left) {
   if (BOSS_SPRITES[kind]) return BOSS_SPRITES[kind];
+  if (left) return UNIT_SPRITES[spriteKind(kind)] ?? UNIT_SPRITES.quartel;
+  const elite = ELITE_SPRITES[kind] ?? RIGHT_ELITES[kind];
+  if (elite) return elite;
   kind = spriteKind(kind);
-  if (left) return UNIT_SPRITES[kind] ?? UNIT_SPRITES.quartel;
   if (['vigia', 'rede', 'shooter'].includes(kind)) return RIGHT_SPRITES.ranged;
   if (['garagem', 'gabinete'].includes(kind)) return RIGHT_SPRITES.magic;
   return RIGHT_SPRITES.melee;
@@ -67,8 +81,13 @@ export function spriteCell(sprite, unit, elapsed, deathAge) {
   return { column: index % sprite.columns, row: Math.floor(index / sprite.columns) };
 }
 
-export function attackAnchor(unit, verticalScale = 1) {
-  const sprite = BOSS_SPRITES[unit.kind] ?? UNIT_SPRITES[spriteKind(unit.kind)];
+function anchoredSprite(kind, left) {
+  const sprite = unitSprite(kind, left);
+  return sprite.launch ? sprite : UNIT_SPRITES[spriteKind(kind)];
+}
+
+export function attackAnchor(unit, verticalScale = 1, left = true) {
+  const sprite = anchoredSprite(unit.kind, left);
   const size = sprite?.size ?? 38;
   const [x, y] = sprite?.launch ?? [.3, .45];
   return {
@@ -77,8 +96,8 @@ export function attackAnchor(unit, verticalScale = 1) {
   };
 }
 
-export function impactAnchor(unit, verticalScale = 1) {
-  const size = (BOSS_SPRITES[unit.kind] ?? UNIT_SPRITES[spriteKind(unit.kind)])?.size ?? 38;
+export function impactAnchor(unit, verticalScale = 1, left = true) {
+  const size = anchoredSprite(unit.kind, left)?.size ?? 38;
   return {
     x: unit.x,
     y: (unit.y ?? 213 + (unit.id * 61) % 102) - size * .45 * verticalScale,
