@@ -154,7 +154,7 @@ export function buyUpgrade(state, key) {
 
 export function advance(state) {
   if (state.status === 'intermission') return startPhase(state.phase + 1, state.upgrades, state.souls, state.faction, state.collisions);
-  if (state.status === 'defeat') return startPhase(state.phase, state.upgrades, state.souls, state.faction, state.collisions);
+  if (state.status === 'defeat') return startPhase(0, state.upgrades, state.souls, state.faction, state.collisions);
   return state;
 }
 

@@ -19,7 +19,7 @@ export function simulateCampaign(strategy = 'mixed', { idle = false, collisions 
   let state = startPhase(0, [], 0, 'esquerda', collisions);
   const phases = [];
   let attempts = 0;
-  for (let index = 0; index < phaseLimit;) {
+  while (state.phase < phaseLimit) {
     state.status = 'battle';
     let fallenAllies = 0;
     let kills = 0;
@@ -44,17 +44,15 @@ export function simulateCampaign(strategy = 'mixed', { idle = false, collisions 
         if (event.type === 'death') event.enemy ? kills++ : fallenAllies++;
       });
     }
-    phases.push({ phase: index + 1, status: state.status, hp: state.hp, seconds: Math.round(state.elapsed),
+    phases.push({ phase: state.phase + 1, status: state.status, hp: state.hp, seconds: Math.round(state.elapsed),
       buildings: state.plots.filter(Boolean).length, souls: state.souls, talents: [...state.upgrades], fallenAllies, kills });
     onPhase?.(phases.at(-1));
-    if (state.status === 'battle') break;
+    if (state.status === 'battle' || state.status === 'victory') break;
     for (const key of plan.talents) {
       if (state.upgrades.includes(key)) continue;
       if (!buyUpgrade(state, key)) break;
     }
-    if (state.status === 'defeat') {
-      if (idle || attempts++ >= retries) break;
-    } else { attempts = 0; index++; }
+    if (state.status === 'defeat' && (idle || attempts++ >= retries)) break;
     const souls = state.souls;
     const upgrades = [...state.upgrades];
     state = advance(state);

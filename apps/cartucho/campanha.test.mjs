@@ -111,12 +111,15 @@ test('a branch can unlock two paths and convergences require every incoming path
   assert.equal(buyUpgrade(phase, 'perimetro'), true);
 });
 
-test('political factions retain equivalent stats and their selection survives retries', () => {
+test('defeat returns to phase one with the earned talents, souls and selected faction', () => {
   const left = startPhase(1, ['treino'], 3, 'esquerda');
   const right = startPhase(1, ['treino'], 3, 'direita');
   assert.deepEqual(left.bonuses, right.bonuses);
   right.status = 'defeat';
   const retry = advance(right);
+  assert.equal(retry.phase, 0);
+  assert.equal(retry.status, 'ready');
+  assert.equal(retry.hp, retry.maxHp);
   assert.equal(retry.faction, 'direita');
   assert.deepEqual(retry.upgrades, ['treino']);
   assert.equal(retry.souls, 3);
@@ -325,7 +328,7 @@ test('a funded mixed route can finish thirty stages and idle defense fails', asy
     const phaseLimit = strategy === 'mixed' ? PHASES.length : 5;
     const phases = simulateCampaign(strategy, {phaseLimit});
     const completed = phases.filter(phase => phase.status !== 'defeat');
-    assert.equal(completed.length, phaseLimit, strategy);
+    assert.equal(new Set(completed.map(phase => phase.phase)).size, phaseLimit, strategy);
     assert.equal(phases.at(-1).status, strategy === 'mixed' ? 'victory' : 'intermission', strategy);
     for (const phase of completed) {
       assert.ok(phase.hp > 0);
