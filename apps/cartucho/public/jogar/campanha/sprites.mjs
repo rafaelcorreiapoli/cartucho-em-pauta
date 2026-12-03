@@ -1,3 +1,4 @@
+import { ENEMY_ELITES } from './fases.mjs';
 import { ATTACK_DURATION } from './defesa.mjs';
 
 const sheet = (id, size, launch) => ({
@@ -31,14 +32,15 @@ export const RIGHT_SPRITES = {
 
 export function unitSprite(kind, left) {
   if (BOSS_SPRITES[kind]) return BOSS_SPRITES[kind];
-  if (left) return UNIT_SPRITES[spriteKind(kind)] ?? UNIT_SPRITES.quartel;
+  kind = spriteKind(kind);
+  if (left) return UNIT_SPRITES[kind] ?? UNIT_SPRITES.quartel;
   if (['vigia', 'rede', 'shooter'].includes(kind)) return RIGHT_SPRITES.ranged;
   if (['garagem', 'gabinete'].includes(kind)) return RIGHT_SPRITES.magic;
   return RIGHT_SPRITES.melee;
 }
 
 export function spriteKind(kind) {
-  return ({ raider: 'quartel', heavy: 'escudo', shooter: 'vigia' })[kind] ?? kind;
+  return ENEMY_ELITES[kind]?.equivalent ?? ({ raider: 'quartel', heavy: 'escudo', shooter: 'vigia' })[kind] ?? kind;
 }
 
 export function spriteCell(sprite, unit, elapsed, deathAge) {

@@ -1,3 +1,4 @@
+import { ENEMY_ELITES } from './fases.mjs';
 import { campaignRecord, restoreCampaign } from './progresso.mjs';
 import { BASE_X, BUILDINGS, FACTIONS, PHASES, UPGRADES, TALENT_CATEGORIES, buildingName, unitName, buildingUnlocked, constructionCost, productionInterval, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
@@ -627,6 +628,14 @@ function drawUnit(unit, enemy, y, deathAge) {
   context.beginPath();
   context.ellipse(unit.x, y + 1, size * 0.2, 1.8 * spriteHeightScale, 0, 0, Math.PI * 2);
   context.fill();
+  const elite = ENEMY_ELITES[unit.kind];
+  if (elite && deathAge === undefined) {
+    context.strokeStyle = elite.color;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.ellipse(unit.x, y, size * .22, 3 * spriteHeightScale, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
   if (atlas.complete && atlas.naturalWidth) {
     context.save();
     context.translate(unit.x, y);

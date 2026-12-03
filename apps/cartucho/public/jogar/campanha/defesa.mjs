@@ -1,5 +1,5 @@
-import { PHASES, BOSSES } from './fases.mjs';
-export { PHASES, BOSSES } from './fases.mjs';
+import { PHASES, BOSSES, ENEMY_ELITES } from './fases.mjs';
+export { PHASES, BOSSES, ENEMY_ELITES } from './fases.mjs';
 import { separateTroops } from './colisao.mjs';
 import { BUILDINGS, FACTIONS, UNITS, buildingUnlocked } from './catalogo.mjs';
 export { BUILDINGS, FACTIONS, UNITS, buildingName, unitName, buildingUnlocked } from './catalogo.mjs';
@@ -169,6 +169,14 @@ export function assaultQueue(phaseIndex, fromGroup = 0) {
       .flatMap(([kind, count]) => Array.from({ length: count }, (_, index) =>
         ({ kind, order: (index + .5) / count })))
       .sort((a, b) => a.order - b.order).map(entry => entry.kind));
+  const elites = Object.entries(ENEMY_ELITES).filter(([, elite]) => elite.phase <= phaseIndex + 1);
+  if (elites.length) {
+    const spacing = Math.max(5, 12 - elites.length);
+    for (let index = spacing; index < queue.length; index += spacing) {
+      const [kind] = elites[Math.floor(index / spacing - 1) % elites.length];
+      queue[index] = kind;
+    }
+  }
   if (phase.boss) queue.splice(Math.floor(queue.length * .78), 0, phase.boss);
   return queue;
 }
@@ -186,7 +194,7 @@ function updateAssault(state, dt, emit) {
     if (state.spawnTimer <= 0) {
       const kind = state.queue.shift();
       const boss = BOSSES[kind];
-      const stats = boss ?? (kind === 'heavy' ? HEAVY : kind === 'shooter' ? SHOOTERS : RAIDERS);
+      const stats = boss ?? ENEMY_ELITES[kind] ?? (kind === 'heavy' ? HEAVY : kind === 'shooter' ? SHOOTERS : RAIDERS);
       const phase = PHASES[state.phase];
       const remaining = Math.min(1, state.queue.length / (state.assaultSize || 1));
       const pressure = phase.healthScale + (1 - remaining) * .08;
@@ -201,9 +209,9 @@ function updateAssault(state, dt, emit) {
 
 function applyHit(state, attack, emit) {
   const { fighter, target, direction, damage, shot } = attack;
-  if (!target || target.hp <= 0 || fighter.kind === 'garagem') return;
+  if (!target || target.hp <= 0 || (fighter.kind === 'garagem' || fighter.support)) return;
   if (fighter.boss) emit?.({ type: 'titan-impact', x: target.x, y: target.y, radius: fighter.radius });
-  const professorBlast = fighter.kind === 'gabinete';
+  const professorBlast = fighter.kind === 'gabinete' || fighter.magicBlast;
   const radius = fighter.radius ?? (professorBlast ? UNITS.gabinete.radius : 0);
   if (professorBlast) emit?.({ type: 'professor-impact', x: target.x, y: target.y, radius });
   const opponents = direction === 1 ? state.enemies : state.allies;
@@ -215,7 +223,7 @@ function applyHit(state, attack, emit) {
     emit?.({ type: 'hit', fighter, target: victim, shot });
     if (victim.hp > 0) continue;
     const enemy = direction === 1;
-    const gold = enemy ? BOSSES[victim.kind]?.gold ?? KILL_GOLD[victim.kind] ?? 4 : 0;
+    const gold = enemy ? BOSSES[victim.kind]?.gold ?? ENEMY_ELITES[victim.kind]?.gold ?? KILL_GOLD[victim.kind] ?? 4 : 0;
     if (enemy) {
       state.souls++;
       state.defeatedEnemies++;
@@ -267,7 +275,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
     fighter.cooldown -= dt;
     fighter.slowRemaining = Math.max(0, (fighter.slowRemaining ?? 0) - dt);
     fighter.swing = Math.max(0, fighter.swing - dt);
-    if (fighter.kind === 'garagem' && !fighter.pendingAttack?.healing) fighter.pendingAttack = null;
+    if ((fighter.kind === 'garagem' || fighter.support) && !fighter.pendingAttack?.healing) fighter.pendingAttack = null;
     if (fighter.pendingAttack) {
       fighter.moving = false;
       fighter.pendingAttack.remaining -= dt;
@@ -313,7 +321,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
       const movement = Math.min(fighter.speed * (fighter.slowRemaining > 0 ? fighter.slowFactor : 1) * dt, travel - range);
       fighter.x += gap / travel * movement;
       fighter.y += vertical / travel * movement;
-    } else if (fighter.kind !== 'garagem' && fighter.cooldown <= 0 && (target || hitBase)) {
+    } else if (fighter.kind !== 'garagem' && !fighter.support && fighter.cooldown <= 0 && (target || hitBase)) {
       fighter.cooldown = fighter.attackInterval ?? 0.9;
       fighter.swing = fighter.attackDuration ?? ATTACK_DURATION;
       if (!fighter.boss) fighter.direction = Math.sign(gap) || direction;
@@ -352,7 +360,7 @@ export function step(state, dt, emit) {
     boss.summonTimer -= dt;
     if (boss.summonTimer <= 0) {
       boss.summonTimer = boss.summonInterval;
-      state.queue.push('raider', 'raider', 'heavy');
+      state.queue.push('guardiao', 'motociateiro', 'fiscal');
     }
   }
   state.productionElapsed += dt;

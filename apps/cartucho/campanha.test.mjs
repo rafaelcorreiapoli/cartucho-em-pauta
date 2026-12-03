@@ -4,7 +4,7 @@ import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, atta
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILDINGS, assaultQueue, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('buildings join the next global cycle and spawn in their grid formation', () => {
   const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
@@ -545,6 +545,31 @@ test('the pastor does not attack enemies when no ally needs healing', () => {
   for (let tick = 0; tick < 40; tick++) step(phase, .05);
   assert.equal(enemy.hp, 30);
   assert.equal(phase.projectiles.length, 0);
+});
+
+test('enemy specialists enter at their designated phase and remain in rotation', () => {
+  for (const [kind, elite] of Object.entries(ENEMY_ELITES)) {
+    assert.ok(!assaultQueue(elite.phase - 2).includes(kind));
+    assert.ok(assaultQueue(elite.phase - 1).includes(kind));
+    assert.ok(assaultQueue(29).includes(kind));
+    assert.notEqual(unitSprite(kind, false), undefined);
+  }
+});
+
+test('the enemy prophet heals its own side and does not damage the base', () => {
+  const state = startPhase(11);
+  state.status = "battle";
+  state.assaultStarted = true;
+  state.queue = ['profeta', 'raider'];
+  step(state, .05);
+  const prophet = state.enemies[0];
+  assert.equal(prophet.kind, 'profeta');
+  prophet.x = 90;
+  prophet.hp -= 25;
+  const hp = state.hp;
+  for (let tick = 0; tick < 16; tick++) step(state, .05);
+  assert.equal(prophet.hp, prophet.maxHp);
+  assert.equal(state.hp, hp);
 });
 
 test('the assault keeps spawning reinforcements while earlier enemies are alive', () => {

@@ -1,7 +1,20 @@
+export const ENEMY_ELITES = {
+  guardiao: { phase: 3, equivalent: 'escudo', name: 'Guardião do cercadinho', color: '#e7bf58',
+    hp: 112, damage: 15, range: 20, speed: 31, bodyRadius: 11, attackInterval: 1.45, gold: 10 },
+  motociateiro: { phase: 6, equivalent: 'movimento', name: 'Motociateiro', color: '#fa915a',
+    hp: 48, damage: 17, range: 19, speed: 79, charge: 1.6, attackInterval: 1.1, gold: 8 },
+  fiscal: { phase: 8, equivalent: 'rede', name: 'Fiscal de corrente', color: '#f4de95',
+    hp: 34, damage: 13, range: 163, speed: 39, slow: .72, attackInterval: 1.6, gold: 8 },
+  profeta: { phase: 12, equivalent: 'garagem', name: 'Profeta do grupo', color: '#b5f393',
+    hp: 48, damage: 0, heal: 25, range: 110, speed: 39, support: true, attackInterval: 1.55, gold: 10 },
+  relator: { phase: 16, equivalent: 'gabinete', name: 'Relator da base', color: '#dab4ff',
+    hp: 52, damage: 16, range: 145, radius: 36, speed: 36, magicBlast: true, attackInterval: 2.2, gold: 12 },
+};
+
 export const BOSSES = {
-  'mamae-falei': { name: 'Mamãe Falei', title: 'O fiscal da câmera', hp: 1100, damage: 22, range: 135, radius: 42, speed: 23, attackInterval: 2.2, bodyRadius: 46, gold: 90, attackDuration: .8, boss: true },
-  marcal: { name: 'Pablo Marçal', title: 'O coach titã', hp: 2200, damage: 30, range: 24, radius: 52, speed: 32, attackInterval: 1.8, bodyRadius: 46, charge: 1.5, gold: 150, attackDuration: .7, boss: true },
-  bolsonaro: { name: 'Jair Bolsonaro', title: 'O último cercadão', hp: 3800, damage: 36, range: 38, radius: 60, speed: 21, attackInterval: 2.3, bodyRadius: 46, summonInterval: 14, gold: 250, attackDuration: 1, boss: true },
+  'mamae-falei': { name: 'Mamãe Falei', title: 'O fiscal da câmera', hp: 3000, damage: 35, range: 135, radius: 54, speed: 23, attackInterval: 2.2, bodyRadius: 46, gold: 90, attackDuration: .8, boss: true },
+  marcal: { name: 'Pablo Marçal', title: 'O coach titã', hp: 5700, damage: 49, range: 24, radius: 65, speed: 32, attackInterval: 1.8, bodyRadius: 46, charge: 1.5, gold: 150, attackDuration: .7, boss: true },
+  bolsonaro: { name: 'Jair Bolsonaro', title: 'O último cercadão', hp: 10500, damage: 62, range: 38, radius: 78, speed: 21, attackInterval: 2.3, bodyRadius: 46, summonInterval: 11, gold: 250, attackDuration: 1, boss: true },
 };
 
 const plans = [
