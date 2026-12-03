@@ -7,6 +7,22 @@ import { access } from 'node:fs/promises';
 import { test } from 'node:test';
 import { BUILDINGS, assaultQueue, ENEMY_ELITES, placementBonuses, placementPreview, productionInterval, constructionCost, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
+test('ADMIN allows purchases with insufficient souls and preserves upgrade rules', () => {
+  const state = startPhase(0, [], 1);
+  assert.equal(buyUpgrade(state, 'treino'), false);
+  assert.equal(buyUpgrade(state, 'prontidao', true), false);
+  assert.equal(buyUpgrade(state, 'treino', true), true);
+  assert.equal(state.souls, 1);
+  assert.equal(buyUpgrade(state, 'prontidao', true), true);
+  assert.equal(buyUpgrade(state, 'prontidao', true), false);
+  state.status = 'battle';
+  assert.equal(buyUpgrade(state, 'muralha', true), false);
+  state.status = 'intermission';
+  state.souls = 50;
+  assert.equal(buyUpgrade(state, 'muralha', true), true);
+  assert.equal(state.souls, 35);
+});
+
 test('basic branch talents improve the intended recruits and stack with general talents', () => {
   const phase = startPhase(0, ['treino', 'prontidao', 'marcha', 'passoFirme', 'miraTreinada',
     'abrigoDosArqueiros', 'tiroRapido', 'poderArcano', 'conjuracaoAgil', 'equipeResistente',

@@ -62,6 +62,8 @@
             <button type="button" data-speed="1" aria-keyshortcuts="1" aria-pressed="true">1×</button>
             <button type="button" data-speed="2" aria-keyshortcuts="2" aria-pressed="false">2×</button>
             <button type="button" data-speed="3" aria-keyshortcuts="3" aria-pressed="false">3×</button>
+            <button type="button" data-speed="4" aria-keyshortcuts="4" aria-pressed="false">4×</button>
+            <button type="button" data-speed="5" aria-keyshortcuts="5" aria-pressed="false">5×</button>
           </div>
         </div>
         <div id="boss-hud" hidden aria-label="Chefe da horda">
@@ -104,7 +106,10 @@
     <div class="tree-content">
       <header class="tree-header">
         <h2 id="tree-title">Árvore de melhorias</h2>
-        <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
+        <div class="tree-controls">
+          <label class="tree-admin"><input id="tree-admin" type="checkbox" autocomplete="off"> ADMIN</label>
+          <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
+        </div>
       </header>
       <div id="tree-scroll" class="tree-scroll" role="region" aria-label="Ramos da árvore" tabindex="0"></div>
       <form class="tree-exit" method="dialog"><button id="tree-exit" type="submit" autofocus>Voltar à campanha</button></form>
