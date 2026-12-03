@@ -101,19 +101,19 @@ function syncPlacementPreview(current) {
   const active = selected && !titleOpen && state.status === 'battle' && !menu.open && !tree.open &&
     state.plots[slot] === null && state.gold >= constructionCost(state, selected);
   const result = active ? placementPreview(state, slot, selected, current) : null;
-  const label = byId('synergy-preview');
-  const message = result
-    ? (result.total >= 0 ? '+' : '−') + Math.abs(result.total) + (Math.abs(result.total) === 1 ? ' recruta extra por ciclo' : ' recrutas extras por ciclo')
-    : '';
-  if (label.textContent !== message) label.textContent = message;
+  const changes = [];
   for (const [index, button] of plots.entries()) {
     const gain = result?.gains[index] ?? 0;
     button.classList.toggle('gains-recruits', gain > 0);
     button.classList.toggle('loses-recruits', gain < 0);
-    button.classList.toggle('is-preview-slot', Boolean(result && index === slot));
-    const badge = gain || (result && index === slot) ? (gain >= 0 ? '+' : '−') + Math.abs(gain) : '';
+    const delta = gain > 0 ? '+' + gain : String(gain);
+    const badge = gain ? '[' + delta + ']' : '';
     if (button.dataset.recruitDelta !== badge) button.dataset.recruitDelta = badge;
+    if (gain) changes.push('Lote ' + (index + 1) + ', ' + delta + ' por ciclo.');
   }
+  const announcement = byId('synergy-preview');
+  const message = changes.join(' ');
+  if (announcement.textContent !== message) announcement.textContent = message;
 }
 
 function syncPreview() {
@@ -315,7 +315,7 @@ function syncReport() {
   }
   if (nextPhase !== null && !titleOpen && !tree.open) openTree();
   if (shownStatus === state.status) return;
-  audio.play(state.status);
+  if (!soulReward.open) audio.play(state.status);
   shownStatus = state.status;
   byId('report').dataset.outcome = state.status;
   const summary = byId('report-summary');
@@ -397,6 +397,47 @@ byId('collisions').addEventListener('click', () => {
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
 const tree = byId('upgrade-tree');
 const treeExit = byId('tree-exit');
+const soulReward = byId('soul-reward');
+const soulNumbers = new Intl.NumberFormat('pt-BR');
+let soulCountFrame;
+
+soulReward.addEventListener('close', () => {
+  cancelAnimationFrame(soulCountFrame);
+  if (tree.open) treeExit.focus();
+});
+
+function celebrateSouls() {
+  if (!['intermission', 'victory'].includes(state.status) || state.soulRewardShown || !state.defeatedEnemies) return;
+
+  const total = state.souls;
+  const gained = Math.min(state.defeatedEnemies, total);
+  const previous = total - gained;
+  const formattedGain = soulNumbers.format(gained);
+  const formattedTotal = soulNumbers.format(total);
+  const balance = byId('soul-reward-total');
+  byId('soul-reward-title').textContent = state.status === 'victory' ? 'Campanha vencida!' : 'Setor defendido!';
+  byId('soul-reward-gain').textContent = '+' + formattedGain;
+  byId('soul-reward-summary').textContent = formattedGain + (gained === 1 ? ' alma obtida. ' : ' almas obtidas. ') +
+    'Total de almas: ' + formattedTotal + '.';
+  balance.textContent = reducedMotion.matches ? formattedTotal : soulNumbers.format(previous);
+  soulReward.showModal();
+  state.soulRewardShown = true;
+  saveCampaign(true);
+  audio.play('wave');
+
+  if (!reducedMotion.matches) {
+    const start = performance.now();
+    function count(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 1150));
+      const counted = previous + Math.floor(gained * (1 - (1 - progress) ** 3));
+      balance.textContent = soulNumbers.format(counted);
+      if (progress < 1) soulCountFrame = requestAnimationFrame(count);
+      else audio.play('levelup');
+    }
+    soulCountFrame = requestAnimationFrame(count);
+  }
+}
+
 const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key => {
   if (!buyUpgrade(state, key)) return;
   audio.unlock();
@@ -411,6 +452,7 @@ function openTree() {
   treeExit.textContent = nextPhase === null ? 'Voltar à campanha' : 'Fase ' + nextPhase;
   tree.showModal();
   upgrades.restoreScroll();
+  celebrateSouls();
 }
 
 tree.addEventListener('cancel', event => {
@@ -592,7 +634,6 @@ function sync() {
     button.title = buildingName(state.faction, kind) + ' · ' + unitName(state.faction, kind) +
       ' · ' + recruits + ' por ciclo global · ' + detail;
   }
-  byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
   if (!playing) {
     selected = null;
     touchPreviewSlot = undefined;

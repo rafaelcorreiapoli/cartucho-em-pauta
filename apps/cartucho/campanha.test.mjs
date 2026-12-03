@@ -590,6 +590,20 @@ test('saved battles resume with buildings, timers, units and attack references i
 });
 
 
+test('a restored victory preserves whether its soul reward was shown', async () => {
+  const { campaignRecord, restoreCampaign } = await import('./public/jogar/campanha/progresso.mjs');
+  const state = startPhase(1, [], 175);
+  state.status = 'intermission';
+  state.defeatedEnemies = 75;
+  assert.equal(restoreCampaign(campaignRecord(state)).soulRewardShown, false);
+  state.soulRewardShown = true;
+  const restored = restoreCampaign(campaignRecord(state));
+  assert.equal(restored.soulRewardShown, true);
+  assert.equal(restored.defeatedEnemies, 75);
+  assert.equal(restored.souls, 175);
+  assert.equal(advance(restored).soulRewardShown, undefined);
+});
+
 test('the first cleared phase affords multiple entry talents and a new upgrade can be bought after each early phase', () => {
   const firstReward = PHASES[0].reinforcements.flat().reduce((sum, amount) => sum + amount, 0);
   const choices = Object.entries(UPGRADES).filter(([, node]) => !node.requires.length && node.cost <= firstReward);

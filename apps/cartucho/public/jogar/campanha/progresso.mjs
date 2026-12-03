@@ -13,6 +13,7 @@ function packUnit(unit) {
 export function campaignRecord(state) {
   const { phase, upgrades, souls, faction, collisions, status } = state;
   const record = { version: 6, phase, upgrades: [...upgrades], souls, faction, collisions, status, defeatedEnemies: state.defeatedEnemies };
+  if (state.soulRewardShown) record.soulRewardShown = true;
   if (status === 'ready' && phase === 0 && state.canChooseFaction) record.canChooseFaction = true;
   if (status === 'battle') {
     record.battle = {
@@ -42,6 +43,7 @@ export function restoreCampaign(saved) {
   const state = startPhase(saved.phase, upgrades, saved.souls, saved.faction, saved.collisions !== false);
   state.canChooseFaction = saved.status === 'ready' && saved.phase === 0 && saved.canChooseFaction === true;
   state.defeatedEnemies = Number.isSafeInteger(saved.defeatedEnemies) && saved.defeatedEnemies >= 0 ? saved.defeatedEnemies : 0;
+  state.soulRewardShown = saved.soulRewardShown === true;
   const battle = [2, 3, 4, 5, 6].includes(saved.version) && saved.battle;
   if (saved.status === 'battle' && battle) {
     const units = [...(battle.allies ?? []), ...(battle.enemies ?? [])];

@@ -39,11 +39,7 @@
           </button>
         </div>
       </div>
-      <div class="grid-heading">
-        <h1>Guarnição</h1>
-        <output id="synergy-preview" class="synergy-preview" aria-live="polite"></output>
-        <span id="occupancy"></span>
-      </div>
+      <output id="synergy-preview" class="visually-hidden" aria-live="polite"></output>
       <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
       <div class="hud-footer">
         <div class="hud-phase">
@@ -112,6 +108,21 @@
       </header>
       <div id="tree-scroll" class="tree-scroll" role="region" aria-label="Ramos da árvore" tabindex="0"></div>
       <form class="tree-exit" method="dialog"><button id="tree-exit" type="submit" autofocus>Voltar à campanha</button></form>
+    </div>
+  </dialog>
+  <dialog id="soul-reward" aria-labelledby="soul-reward-title" aria-describedby="soul-reward-summary">
+    <div class="soul-reward-card">
+      <h2 id="soul-reward-title">Setor defendido!</h2>
+      <p id="soul-reward-summary" class="visually-hidden"></p>
+      <div class="soul-reward-amount" aria-hidden="true">
+        <strong id="soul-reward-gain"></strong>
+        <span>Almas da rodada</span>
+      </div>
+      <div class="soul-reward-balance" aria-hidden="true">
+        <span>Total de almas</span>
+        <strong id="soul-reward-total"></strong>
+      </div>
+      <form method="dialog"><button type="submit" autofocus>Ver talentos</button></form>
     </div>
   </dialog>
 </body>
