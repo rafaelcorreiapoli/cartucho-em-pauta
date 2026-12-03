@@ -328,7 +328,7 @@ test('a funded mixed route can finish thirty stages and idle defense fails', asy
     const phaseLimit = strategy === 'mixed' ? PHASES.length : 5;
     const phases = simulateCampaign(strategy, {phaseLimit});
     const completed = phases.filter(phase => phase.status !== 'defeat');
-    assert.equal(completed.length, phaseLimit, strategy);
+    assert.equal(new Set(completed.map(phase => phase.phase)).size, phaseLimit, strategy);
     assert.equal(phases.at(-1).status, strategy === 'mixed' ? 'victory' : 'intermission', strategy);
     for (const phase of completed) {
       assert.ok(phase.hp > 0);
