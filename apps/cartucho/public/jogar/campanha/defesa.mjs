@@ -171,7 +171,7 @@ export function assaultQueue(phaseIndex, fromGroup = 0) {
       .sort((a, b) => a.order - b.order).map(entry => entry.kind));
   const elites = Object.entries(ENEMY_ELITES).filter(([, elite]) => elite.phase <= phaseIndex + 1);
   if (elites.length) {
-    const spacing = Math.max(5, 12 - elites.length);
+    const spacing = phaseIndex < 5 ? 22 - (phaseIndex - 2) * 3 : 12 - elites.length;
     for (let index = spacing; index < queue.length; index += spacing) {
       const [kind] = elites[Math.floor(index / spacing - 1) % elites.length];
       queue[index] = kind;
