@@ -261,26 +261,33 @@ for (const button of document.querySelectorAll('[data-faction]')) {
   });
 }
 
+function treeNextPhase() {
+  if (state.status === 'defeat') return 1;
+  if (state.status === 'intermission') return state.phase + 2;
+  return null;
+}
+
 function syncReport() {
+  const nextPhase = treeNextPhase();
   byId('faction-choice').hidden = state.status !== 'ready' || !state.canChooseFaction;
   for (const button of document.querySelectorAll('[data-faction]')) {
     button.setAttribute('aria-pressed', String(button.dataset.faction === state.faction));
   }
-  if (state.status === 'defeat' && !titleOpen && !tree.open) openTree();
+  if (nextPhase !== null && !titleOpen && !tree.open) openTree();
   if (shownStatus === state.status) return;
   audio.play(state.status);
   shownStatus = state.status;
   byId('report').dataset.outcome = state.status;
   const summary = byId('report-summary');
   summary.replaceChildren();
-  if (['intermission', 'victory'].includes(state.status)) {
+  if (state.status === 'victory') {
     for (const text of [state.defeatedEnemies + ' inimigos derrotados', state.souls + ' Almas']) {
       const badge = document.createElement('span');
       badge.textContent = text;
       summary.append(badge);
     }
   }
-  byId('report').hidden = state.status === 'battle' || state.status === 'defeat';
+  byId('report').hidden = state.status === 'battle' || nextPhase !== null;
   byId('report-actions').replaceChildren();
   const title = byId('report-title');
   const body = byId('report-text');
@@ -293,15 +300,6 @@ function syncReport() {
         state.status = 'battle';
       });
       break;
-    case 'intermission':
-      title.textContent = 'Setor defendido';
-      body.textContent = 'Mais um setor protegido! Reforce a defesa para a próxima batalha.';
-      reportAction('Árvore de melhorias', openTree);
-      reportAction('Próxima fase', () => {
-        state = advance(state);
-        state.status = 'battle';
-      });
-      break;
     case 'victory':
       title.textContent = 'Base defendida';
       body.textContent = 'O ataque final foi repelido. Você venceu a campanha.';
@@ -309,7 +307,7 @@ function syncReport() {
       reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls, state.faction, state.collisions); });
       break;
   }
-  if (!titleOpen && ['intermission', 'victory'].includes(state.status)) {
+  if (!titleOpen && state.status === 'victory') {
     byId('report-actions').querySelector('button').focus();
   }
 }
@@ -369,24 +367,28 @@ const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key 
 
 function openTree() {
   upgrades.update(state);
-  treeExit.textContent = state.status === 'defeat' ? 'Fase 1' : 'Voltar à campanha';
+  const nextPhase = treeNextPhase();
+  treeExit.textContent = nextPhase === null ? 'Voltar à campanha' : 'Fase ' + nextPhase;
   tree.showModal();
   upgrades.restoreScroll();
 }
 
 tree.addEventListener('cancel', event => {
-  if (state.status === 'defeat') event.preventDefault();
+  if (treeNextPhase() !== null) event.preventDefault();
 });
 
 treeExit.form.addEventListener('submit', event => {
-  if (state.status !== 'defeat') return;
+  if (treeNextPhase() === null) return;
   event.preventDefault();
+  const advancing = state.status === 'intermission';
   state = advance(state);
+  if (advancing) state.status = 'battle';
   tree.close();
   effects.reset();
   selected = null;
   sync();
-  byId('report-actions').querySelector('button').focus();
+  if (advancing) choices[0][1].focus();
+  else byId('report-actions').querySelector('button').focus();
 });
 
 byId('tree-trigger').addEventListener('click', () => {
