@@ -17,10 +17,10 @@ export const FACTIONS = {
       quartel: ['Comitê patriota', 'Manifestante da bandeira'],
       vigia: ['Canal de opinião', 'Comentarista de plantão'],
       garagem: ['Tribuna da ordem', 'Profeta do grupo'],
-      escudo: ['Associação de ordem', 'Guardião do cercadinho'],
+      escudo: ['Associação de ordem', 'Caminhoneiro'],
       movimento: ['Ponto da motociata', 'Motociateiro'],
       rede: ['Central de grupos', 'Fiscal de corrente'],
-      gabinete: ['Gabinete do bloco', 'Relator da base'],
+      gabinete: ['Gabinete do bloco', 'Faria Limer'],
     },
   },
 };

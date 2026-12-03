@@ -1,6 +1,6 @@
 import { rewardSize } from './public/jogar/campanha/batalha.mjs';
 import { fitTreeCamera } from './public/jogar/campanha/arvore.mjs';
-import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
+import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, ELITE_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -358,9 +358,9 @@ test('a funded mixed route can finish thirty stages and idle defense fails', asy
 });
 
 
-test('opposing troops use the existing cartoon atlases with valid animation cells', () => {
+test('right-wing troops use their cartoon atlases with valid animation cells', () => {
   for (const kind of [...Object.keys(UNITS), 'raider', 'heavy', 'shooter']) {
-    assert.ok(Object.values(RIGHT_SPRITES).includes(unitSprite(kind, false)));
+    assert.ok([...Object.values(RIGHT_SPRITES), ...Object.values(ELITE_SPRITES)].includes(unitSprite(kind, false)));
     assert.ok(Object.values(UNIT_SPRITES).includes(unitSprite(kind, true)));
     for (const age of [undefined, 0, .3, 1]) {
       const sheet = unitSprite(kind, false);
@@ -547,12 +547,17 @@ test('the pastor does not attack enemies when no ally needs healing', () => {
   assert.equal(phase.projectiles.length, 0);
 });
 
-test('enemy specialists enter at their designated phase and remain in rotation', () => {
+test('enemy specialists enter at their designated phase and use distinct animated sprites', async () => {
+  assert.equal(new Set(Object.values(ELITE_SPRITES).map(sprite => sprite.file)).size, 5);
   for (const [kind, elite] of Object.entries(ENEMY_ELITES)) {
     assert.ok(!assaultQueue(elite.phase - 2).includes(kind));
     assert.ok(assaultQueue(elite.phase - 1).includes(kind));
     assert.ok(assaultQueue(29).includes(kind));
-    assert.notEqual(unitSprite(kind, false), undefined);
+    const sprite = ELITE_SPRITES[kind];
+    assert.equal(unitSprite(kind, false), sprite);
+    assert.equal(unitSprite(elite.equivalent, false), sprite);
+    assert.deepEqual([sprite.walkFrames, sprite.actionFrames, sprite.deathFrames], [8, 4, 4]);
+    await access(new URL('./public/jogar/campanha/arte/' + sprite.file, import.meta.url));
   }
 });
 

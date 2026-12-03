@@ -1,10 +1,9 @@
-import { ENEMY_ELITES } from './fases.mjs';
 import { campaignRecord, restoreCampaign } from './progresso.mjs';
 import { BASE_X, BUILDINGS, FACTIONS, PHASES, UPGRADES, TALENT_CATEGORIES, buildingName, unitName, buildingUnlocked, constructionCost, productionInterval, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
-import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, attackAnchor, impactAnchor } from './sprites.mjs';
+import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, ELITE_SPRITES, unitSprite, spriteCell, attackAnchor, impactAnchor } from './sprites.mjs';
 
 const byId = id => document.getElementById(id);
 document.addEventListener('dragstart', event => event.preventDefault());
@@ -13,8 +12,8 @@ const context = canvas.getContext('2d');
 const audio = createBattleAudio(byId('sound'), byId('music-volume'));
 let titleOpen = true;
 const effects = createBattleEffects(context, audio, BASE_X, {
-  launch: unit => attackAnchor(unit, spriteHeightScale),
-  impact: unit => impactAnchor(unit, spriteHeightScale),
+  launch: unit => attackAnchor(unit, spriteHeightScale, usesLeftArt(unit)),
+  impact: unit => impactAnchor(unit, spriteHeightScale, usesLeftArt(unit)),
   verticalScale: () => spriteHeightScale,
 });
 const fieldWidth = canvas.width;
@@ -80,7 +79,7 @@ function image(file) {
   return result;
 }
 
-const basicArt = new Map([...Object.values(UNIT_SPRITES), ...Object.values(RIGHT_SPRITES), ...Object.values(BOSS_SPRITES)].map(sprite =>
+const basicArt = new Map([...Object.values(UNIT_SPRITES), ...Object.values(RIGHT_SPRITES), ...Object.values(BOSS_SPRITES), ...Object.values(ELITE_SPRITES)].map(sprite =>
   [sprite.file, image(sprite.file)]));
 
 
@@ -617,6 +616,10 @@ function sync() {
   saveCampaign();
 }
 
+function usesLeftArt(unit) {
+  return (state.faction === 'esquerda') === Object.hasOwn(UNIT_SPRITES, unit.kind);
+}
+
 function drawUnit(unit, enemy, y, deathAge) {
   const useLeft = (state.faction === 'esquerda') !== enemy;
   const sheet = unitSprite(unit.kind, useLeft);
@@ -628,14 +631,6 @@ function drawUnit(unit, enemy, y, deathAge) {
   context.beginPath();
   context.ellipse(unit.x, y + 1, size * 0.2, 1.8 * spriteHeightScale, 0, 0, Math.PI * 2);
   context.fill();
-  const elite = ENEMY_ELITES[unit.kind];
-  if (elite && deathAge === undefined) {
-    context.strokeStyle = elite.color;
-    context.lineWidth = 1.5;
-    context.beginPath();
-    context.ellipse(unit.x, y, size * .22, 3 * spriteHeightScale, 0, 0, Math.PI * 2);
-    context.stroke();
-  }
   if (atlas.complete && atlas.naturalWidth) {
     context.save();
     context.translate(unit.x, y);
