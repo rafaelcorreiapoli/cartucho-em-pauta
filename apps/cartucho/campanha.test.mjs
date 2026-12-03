@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PHASES, advance, build, buyUpgrade, startPhase, step } from './public/jogar/campanha/defesa.mjs';
+import { PHASES, advance, build, buyUpgrade, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('construction uses an empty plot and spends gold once', () => {
   const phase = startPhase();
@@ -89,4 +89,22 @@ test('the skill tree requires the previous node, enough souls, and a break in ba
   assert.equal(buyUpgrade(phase, 'cidadela'), false);
   assert.equal(phase.souls, 0);
   assert.equal(advance(phase).hp, 440);
+});
+
+test('upgrading a building spends gold and increases its next batch up to level three', () => {
+  const phase = startPhase();
+  assert.equal(upgradeBuilding(phase, 0), false);
+  phase.status = 'battle';
+  assert.equal(upgradeBuilding(phase, 1), false);
+  assert.equal(upgradeBuilding(phase, 0), true);
+  assert.equal(phase.gold, 41);
+  assert.equal(upgradeBuilding(phase, 0), false);
+  step(phase, 0.05);
+  assert.equal(phase.allies.length, 2);
+  phase.gold = 60;
+  assert.equal(upgradeBuilding(phase, 0), true);
+  assert.equal(upgradeBuilding(phase, 0), false);
+  assert.equal(phase.plots[0].level, 3);
+  for (let tick = 0; tick < 70; tick++) step(phase, 0.05);
+  assert.equal(phase.allies.length, 5);
 });

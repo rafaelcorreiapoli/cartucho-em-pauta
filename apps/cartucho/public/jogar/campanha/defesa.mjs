@@ -68,7 +68,7 @@ export function startPhase(phase = 0, upgrades = [], souls = 0) {
   return {
     phase, upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold,
-    plots: Array.from({ length: 12 }, (_, i) => i === 0 ? { kind: 'quartel', timer: 0 } : null),
+    plots: Array.from({ length: 12 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: 0 } : null),
     wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
     allies: [], enemies: [], elapsed: 0, nextId: 0,
   };
@@ -79,7 +79,23 @@ export function build(state, slot, kind) {
   if (!building || !['ready', 'battle'].includes(state.status) ||
       !Number.isInteger(slot) || state.plots[slot] !== null || state.gold < building.cost) return false;
   state.gold -= building.cost;
-  state.plots[slot] = { kind, timer: 0 };
+  state.plots[slot] = { kind, level: 1, timer: 0 };
+  return true;
+}
+
+export function buildingUpgradeCost(plot) {
+  if (plot.level >= 3) return null;
+  return Math.ceil(BUILDINGS[plot.kind].cost * (plot.level === 1 ? 0.75 : 1.25));
+}
+
+export function upgradeBuilding(state, slot) {
+  if (state.status !== 'battle' || !Number.isInteger(slot)) return false;
+  const plot = state.plots[slot];
+  if (!plot) return false;
+  const cost = buildingUpgradeCost(plot);
+  if (cost === null || state.gold < cost) return false;
+  state.gold -= cost;
+  plot.level++;
   return true;
 }
 
@@ -183,10 +199,13 @@ export function step(state, dt, emit) {
     plot.timer -= dt;
     if (plot.timer > 0 || state.allies.length >= 100) continue;
     plot.timer = BUILDINGS[plot.kind].interval * bonuses.interval;
-    const ally = unit(state, ALLIES[plot.kind], plot.kind, BASE_X + 18);
-    ally.damage *= bonuses.damage;
-    ally.hp *= bonuses.troopHealth;
-    state.allies.push(ally);
+    const recruits = Math.min(plot.level, 100 - state.allies.length);
+    for (let index = 0; index < recruits; index++) {
+      const ally = unit(state, ALLIES[plot.kind], plot.kind, BASE_X + 18);
+      ally.damage *= bonuses.damage;
+      ally.hp *= bonuses.troopHealth;
+      state.allies.push(ally);
+    }
   }
   fight(state, state.allies, state.enemies, 674, 1, dt, emit);
   fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, damage => {

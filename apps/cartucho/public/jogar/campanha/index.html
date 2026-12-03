@@ -10,35 +10,35 @@
 <body>
   <main class="operation">
     <aside aria-label="Guarnição">
-      <header>
-        <span class="label">Campanha solo</span>
-        <h1>Base Aliada</h1>
-      </header>
-      <div class="meters">
-        <div class="stat"><span>Integridade da base</span><strong id="health"></strong></div>
-        <progress id="health-bar" aria-label="Integridade da base"></progress>
-        <div class="stat"><span class="gold-label"><i aria-hidden="true"></i> Ouro</span><strong id="gold"></strong></div>
-        <div class="stat"><span class="soul-label"><i aria-hidden="true"></i> Almas</span><strong id="souls"></strong></div>
+      <div class="hud-resources">
+        <div class="health-meter">
+          <progress id="health-bar" aria-label="Integridade da base"></progress>
+          <strong id="health"></strong>
+        </div>
+        <div class="resource-pair">
+          <div class="resource soul-label"><i aria-hidden="true"></i><span class="visually-hidden">Almas</span><strong id="souls"></strong></div>
+          <div class="resource gold-label"><i aria-hidden="true"></i><span class="visually-hidden">Ouro</span><strong id="gold"></strong></div>
+        </div>
       </div>
-      <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
-      <div class="grid-heading"><h2>Construções</h2><span id="occupancy"></span></div>
+      <div class="grid-heading"><h1>Guarnição</h1><span id="occupancy"></span></div>
       <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
       <p id="instructions">Escolha um prédio e depois um lote livre.</p>
+      <div class="hud-footer">
+        <div class="hud-phase">
+          <strong id="phase"></strong>
+          <time id="phase-clock" aria-label="Tempo de batalha"></time>
+        </div>
+        <div class="wave-status"><p id="wave" aria-live="polite"></p><div id="wave-track" aria-hidden="true"></div></div>
+        <div class="unit-counts">
+          <div class="unit-count allies"><i aria-hidden="true"></i><span class="unit-caption">Aliados</span><strong id="allies-count"></strong></div>
+          <div class="unit-count enemies"><i aria-hidden="true"></i><span class="unit-caption">Horda</span><strong id="enemies-count"></strong></div>
+        </div>
+        <button class="menu-trigger" id="menu-trigger" type="button" aria-haspopup="dialog">Menu</button>
+      </div>
     </aside>
     <section class="front" aria-label="Campo de batalha">
-      <header class="front-header">
-        <div>
-          <span class="label" id="phase"></span>
-          <h2 id="phase-name"></h2>
-        </div>
-        <div class="battle-status">
-          <div class="wave-status"><p id="wave" aria-live="polite"></p><div id="wave-track" aria-hidden="true"></div></div>
-          <button type="button" id="sound" aria-pressed="true">Som ligado</button>
-        </div>
-      </header>
       <div class="field">
         <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>
-        <div class="field-key"><span>Base aliada</span><span>Entrada da horda</span></div>
         <div id="buildings" class="buildings" role="group" aria-label="Tipos de construção"></div>
         <div class="report" id="report" hidden>
           <div class="report-card">
@@ -50,6 +50,14 @@
       </div>
     </section>
   </main>
+  <dialog id="battle-menu" aria-labelledby="battle-menu-title">
+    <div class="battle-menu-content">
+      <h2 id="battle-menu-title">Base Aliada</h2>
+      <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
+      <button type="button" id="sound" aria-pressed="true">Som ligado</button>
+      <form method="dialog"><button type="submit" autofocus>Voltar ao jogo</button></form>
+    </div>
+  </dialog>
   <dialog id="upgrade-tree" aria-labelledby="tree-title" aria-describedby="tree-rules">
     <div class="tree-content">
       <header class="tree-header">

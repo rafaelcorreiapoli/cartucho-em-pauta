@@ -1,4 +1,4 @@
-import { BASE_X, BRANCHES, BUILDINGS, PHASES, UPGRADES, advance, build, buyUpgrade, startPhase, step } from './defesa.mjs';
+import { BASE_X, BRANCHES, BUILDINGS, PHASES, UPGRADES, advance, build, buildingUpgradeCost, buyUpgrade, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 
@@ -23,7 +23,7 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(canvas);
 window.addEventListener('resize', resizeCanvas);
 const labels = Object.fromEntries([
-  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-name', 'wave', 'instructions',
+  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count', 'wave', 'instructions',
 ].map(id => [id, byId(id)]));
 const saveKey = 'base-aliada-campanha-v1';
 let state = loadCampaign();
@@ -83,7 +83,8 @@ const plots = state.plots.map((_, slot) => {
   const button = document.createElement('button');
   button.className = 'plot';
   button.addEventListener('click', () => {
-    if (build(state, slot, selected)) audio.play('build');
+    const changed = state.plots[slot] ? upgradeBuilding(state, slot) : build(state, slot, selected);
+    if (changed) audio.play('build');
     sync();
   });
   byId('plots').append(button);
@@ -162,6 +163,8 @@ function syncReport() {
   }
 }
 
+const menu = byId('battle-menu');
+byId('menu-trigger').addEventListener('click', () => menu.showModal());
 const tree = byId('upgrade-tree');
 const buyButton = byId('tree-buy');
 let selectedUpgrade = BRANCHES[0].nodes[0].id;
@@ -171,7 +174,10 @@ function openTree() {
   tree.showModal();
 }
 
-byId('tree-trigger').addEventListener('click', openTree);
+byId('tree-trigger').addEventListener('click', () => {
+  menu.close();
+  openTree();
+});
 buyButton.addEventListener('click', () => {
   if (!buyUpgrade(state, selectedUpgrade)) return;
   audio.unlock();
@@ -244,7 +250,11 @@ function sync() {
   labels.gold.textContent = gold;
   labels.souls.textContent = state.souls;
   labels.phase.textContent = 'Fase ' + (state.phase + 1) + ' / ' + PHASES.length;
-  labels['phase-name'].textContent = phase.name;
+  labels.phase.title = phase.name;
+  const elapsed = Math.floor(state.elapsed);
+  labels['phase-clock'].textContent = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
+  labels['allies-count'].textContent = state.allies.length;
+  labels['enemies-count'].textContent = state.enemies.length;
   const waiting = playing && !state.queue.length && !state.enemies.length;
   const waveLabel = waiting
     ? 'Horda ' + (state.wave + 2) + ' em ' + Math.ceil(state.nextWave) + ' s'
@@ -263,7 +273,7 @@ function sync() {
   }
   labels.instructions.textContent = playing
     ? gold < BUILDINGS[selected].cost
-      ? 'Ouro insuficiente para ' + BUILDINGS[selected].name + '.'
+      ? 'Ouro insuficiente para construir: ' + BUILDINGS[selected].name + '.'
       : 'Escolha um lote livre para ' + BUILDINGS[selected].name + '.'
     : 'Escolha um prédio e depois um lote livre.';
 
@@ -272,31 +282,51 @@ function sync() {
     button.setAttribute('aria-pressed', String(kind === selected));
   }
   for (const [slot, button] of plots.entries()) {
-    const kind = state.plots[slot]?.kind;
+    const plot = state.plots[slot];
+    const kind = plot?.kind;
     if (button.dataset.kind !== (kind ?? '')) {
       button.dataset.kind = kind ?? '';
-      const name = kind ? BUILDINGS[kind].name : 'Livre';
-      const caption = document.createElement('span');
-      caption.className = 'plot-caption';
-      caption.textContent = name;
-      if (kind) {
-        button.replaceChildren(buildingArt(kind), caption);
+      button.classList.toggle('is-built', Boolean(plot));
+      if (plot) {
+        const level = document.createElement('span');
+        level.className = 'plot-level';
+        const production = document.createElement('span');
+        production.className = 'plot-production';
+        const price = document.createElement('span');
+        price.className = 'plot-price gold-label';
+        button.replaceChildren(level, production, buildingArt(kind), price);
       } else {
         const plus = document.createElement('span');
         plus.className = 'plot-plus';
         plus.setAttribute('aria-hidden', 'true');
         plus.textContent = '+';
+        const caption = document.createElement('span');
+        caption.className = 'plot-caption';
+        caption.textContent = 'Livre';
         button.replaceChildren(plus, caption);
       }
-      button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + name);
-      button.classList.toggle('is-built', Boolean(kind));
     }
-    button.disabled = !playing || Boolean(kind) || gold < BUILDINGS[selected].cost;
-    if (kind) {
-      const interval = BUILDINGS[kind].interval * state.bonuses.interval;
-      const progress = 1 - Math.min(1, Math.max(0, state.plots[slot].timer / interval));
-      button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
+    if (!plot) {
+      button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': Livre');
+      button.disabled = !playing || gold < BUILDINGS[selected].cost;
+      continue;
     }
+    const cost = buildingUpgradeCost(plot);
+    const affordable = cost !== null && gold >= cost;
+    const building = BUILDINGS[kind];
+    button.classList.toggle('can-upgrade', playing && affordable);
+    button.disabled = !playing || !affordable;
+    button.querySelector('.plot-level').textContent = 'Nv. ' + plot.level;
+    button.querySelector('.plot-production').textContent = '+' + plot.level;
+    const badge = button.querySelector('.plot-price');
+    badge.classList.toggle('max', cost === null);
+    badge.textContent = cost === null ? 'Máx.' : cost;
+    const detail = cost === null ? 'Nível máximo' : 'Evoluir por ' + cost + ' de ouro';
+    button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + building.name + ', nível ' + plot.level +
+      ', ' + plot.level + ' por ciclo. ' + detail);
+    const interval = building.interval * state.bonuses.interval;
+    const progress = 1 - Math.min(1, Math.max(0, plot.timer / interval));
+    button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
   }
   byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
   syncReport();
@@ -350,7 +380,7 @@ function frame(now) {
   previousTime = now;
   if (accumulator >= 0.05) {
     do {
-      if (!tree.open) step(state, 0.05, effects.emit);
+      if (!tree.open && !menu.open) step(state, 0.05, effects.emit);
       accumulator -= 0.05;
     } while (accumulator >= 0.05);
     sync();
