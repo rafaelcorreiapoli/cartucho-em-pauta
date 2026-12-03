@@ -287,11 +287,11 @@ function syncReport() {
     case 'defeat': {
       const cleared = state.status === 'intermission';
       title.textContent = cleared ? 'Setor defendido' : 'A base caiu';
-      body.textContent = cleared ? 'Mais um setor protegido! Reforce a defesa para a próxima batalha.' : 'Reúna suas tropas e prepare a revanche!';
+      body.textContent = cleared ? 'Mais um setor protegido! Reforce a defesa para a próxima batalha.' : 'Volte à fase 1 com as almas e os talentos que você acumulou.';
       reportAction('Árvore de melhorias', openTree);
-      reportAction(cleared ? 'Próxima fase' : 'Tentar de novo', () => {
+      reportAction(cleared ? 'Próxima fase' : 'Voltar à fase 1', () => {
         state = advance(state);
-        state.status = 'battle';
+        if (cleared) state.status = 'battle';
       });
       break;
     }
@@ -366,11 +366,15 @@ const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key 
   upgrades.update(state);
 });
 
-byId('tree-trigger').addEventListener('click', () => {
-  menu.close();
+function openTree() {
   upgrades.update(state);
   tree.showModal();
   upgrades.restoreScroll();
+}
+
+byId('tree-trigger').addEventListener('click', () => {
+  menu.close();
+  openTree();
 });
 
 let displayedPhase;
