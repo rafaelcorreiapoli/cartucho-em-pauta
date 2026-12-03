@@ -484,6 +484,46 @@ test('campaign units unlock independently in each branch', () => {
   }
 });
 
+test('talent levels stack bonuses, scale costs and survive saves and phase changes', async () => {
+  const { campaignRecord, restoreCampaign } = await import('./public/jogar/campanha/progresso.mjs');
+  const state = startPhase(0, [], 1000);
+  assert.equal(buyUpgrade(state, 'miraTreinada'), false);
+  assert.equal(buyUpgrade(state, 'auditorio'), true);
+  assert.equal(buyUpgrade(state, 'auditorio'), false);
+  state.souls = 80;
+  assert.equal(buyUpgrade(state, 'miraTreinada'), true);
+  assert.equal(state.souls, 0);
+  assert.equal(state.bonuses.units.vigia.damage, 1.15);
+
+  const firstPurchase = campaignRecord(state);
+  let restored = restoreCampaign(JSON.parse(JSON.stringify(firstPurchase)));
+  restored.souls = 159;
+  assert.equal(buyUpgrade(restored, 'miraTreinada'), false);
+  restored.souls++;
+  assert.equal(buyUpgrade(restored, 'miraTreinada'), true);
+  assert.equal(restored.souls, 0);
+
+  restored.status = 'intermission';
+  const nextPhase = advance(restored);
+  nextPhase.souls = 240;
+  nextPhase.status = 'battle';
+  assert.equal(buyUpgrade(nextPhase, 'miraTreinada'), false);
+  nextPhase.status = 'ready';
+  assert.equal(buyUpgrade(nextPhase, 'miraTreinada'), true);
+  assert.equal(nextPhase.souls, 0);
+
+  restored = restoreCampaign(JSON.parse(JSON.stringify(campaignRecord(nextPhase))));
+  assert.ok(Math.abs(restored.bonuses.units.vigia.damage - 1.45) < 1e-9);
+  restored.souls = 1000;
+  assert.equal(buyUpgrade(restored, 'miraTreinada'), false);
+  assert.equal(restored.souls, 1000);
+
+  const legacy = restoreCampaign({
+    ...firstPurchase, version: 5, upgrades: [...firstPurchase.upgrades, 'miraTreinada'],
+  });
+  assert.equal(legacy.bonuses.units.vigia.damage, 1.15);
+});
+
 test('each enemy death grants one soul and allied deaths grant none', () => {
   const state = startPhase();
   state.status = 'battle';

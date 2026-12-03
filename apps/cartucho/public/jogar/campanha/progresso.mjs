@@ -1,4 +1,4 @@
-import { startPhase, PHASES, UPGRADES, BUILDINGS, productionInterval, assaultQueue, ENEMY_ELITES } from './defesa.mjs';
+import { startPhase, PHASES, UPGRADES, BUILDINGS, productionInterval, assaultQueue, ENEMY_ELITES, talentLevel, talentMaxLevel } from './defesa.mjs';
 
 const fields = ['hp','maxHp','gold','elapsed','nextWave','spawnTimer','nextId','nextShot'];
 const validUnit = unit => Number.isInteger(unit?.id) && ['hp','maxHp','x','y','damage','range','speed','cooldown','swing'].every(key => Number.isFinite(unit[key]));
@@ -12,7 +12,7 @@ function packUnit(unit) {
 
 export function campaignRecord(state) {
   const { phase, upgrades, souls, faction, collisions, status } = state;
-  const record = { version: 5, phase, upgrades: [...upgrades], souls, faction, collisions, status, defeatedEnemies: state.defeatedEnemies };
+  const record = { version: 6, phase, upgrades: [...upgrades], souls, faction, collisions, status, defeatedEnemies: state.defeatedEnemies };
   if (state.soulRewardShown) record.soulRewardShown = true;
   if (status === 'ready' && phase === 0 && state.canChooseFaction) record.canChooseFaction = true;
   if (status === 'battle') {
@@ -35,11 +35,16 @@ export function restoreCampaign(saved) {
   if (!Number.isInteger(saved?.phase) || !PHASES[saved.phase] ||
       !Number.isSafeInteger(saved.souls) || saved.souls < 0 || !Array.isArray(saved.upgrades) ||
       !saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) return null;
-  const state = startPhase(saved.phase, [...new Set(saved.upgrades)], saved.souls, saved.faction, saved.collisions !== false);
+  const upgrades = [];
+  for (const key of saved.upgrades) {
+    const limit = saved.version >= 6 ? talentMaxLevel(key) : 1;
+    if (talentLevel(upgrades, key) < limit) upgrades.push(key);
+  }
+  const state = startPhase(saved.phase, upgrades, saved.souls, saved.faction, saved.collisions !== false);
   state.canChooseFaction = saved.status === 'ready' && saved.phase === 0 && saved.canChooseFaction === true;
   state.defeatedEnemies = Number.isSafeInteger(saved.defeatedEnemies) && saved.defeatedEnemies >= 0 ? saved.defeatedEnemies : 0;
   state.soulRewardShown = saved.soulRewardShown === true;
-  const battle = [2, 3, 4, 5].includes(saved.version) && saved.battle;
+  const battle = [2, 3, 4, 5, 6].includes(saved.version) && saved.battle;
   if (saved.status === 'battle' && battle) {
     const units = [...(battle.allies ?? []), ...(battle.enemies ?? [])];
     const valid = fields.every(key => Number.isFinite(battle[key])) &&
