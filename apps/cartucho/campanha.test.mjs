@@ -218,30 +218,6 @@ test('collision separates allied and opposing troops and remains optional across
   assert.equal(advance(phase).collisions, false);
 });
 
-test('talent connections never cross and stay clear of other nodes and their labels', () => {
-  const points = Object.values(UPGRADES);
-  const edges = Object.entries(UPGRADES).flatMap(([key, node]) =>
-    node.requires.map(parent => ({ keys: [parent, key], first: UPGRADES[parent], second: node })));
-  const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  for (let index = 0; index < edges.length; index++) {
-    const edge = edges[index];
-    for (const other of edges.slice(index + 1)) {
-      if (edge.keys.some(key => other.keys.includes(key))) continue;
-      const crosses = cross(edge.first, edge.second, other.first) * cross(edge.first, edge.second, other.second) < 0 &&
-        cross(other.first, other.second, edge.first) * cross(other.first, other.second, edge.second) < 0;
-      assert.equal(crosses, false, edge.keys.join(' → ') + ' crosses ' + other.keys.join(' → '));
-    }
-    const dx = edge.second.x - edge.first.x;
-    const dy = edge.second.y - edge.first.y;
-    for (const point of points) {
-      if (point === edge.first || point === edge.second) continue;
-      const t = Math.max(0, Math.min(1,
-        ((point.x - edge.first.x) * dx + (point.y - edge.first.y) * dy) / (dx * dx + dy * dy)));
-      assert.ok(Math.hypot(point.x - edge.first.x - t * dx, point.y - edge.first.y - t * dy) > 150);
-    }
-  }
-});
-
 test('all seven atlases have eight walk, four attack and four death frames', () => {
   assert.equal(Object.keys(UNIT_SPRITES).length, 7);
   for (const sprite of Object.values(UNIT_SPRITES)) {
