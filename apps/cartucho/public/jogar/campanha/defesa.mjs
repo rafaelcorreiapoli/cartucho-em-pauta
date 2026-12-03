@@ -156,7 +156,7 @@ function unit(state, stats, kind, x) {
   return { ...stats, y: 213 + (state.nextId * 61) % 102, maxHp: stats.hp, charged: false, kind, x, cooldown: 0, swing: 0, id: state.nextId++ };
 }
 
-function updateWave(state, dt) {
+function updateWave(state, dt, emit) {
   if (state.queue.length) {
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -168,6 +168,7 @@ function updateWave(state, dt) {
       const enemy = unit(state, boss ? stats : { ...stats, hp: Math.round(stats.hp * pressure), damage: Math.round(stats.damage * phase.damageScale) }, kind, boss ? FIELD_WIDTH - 110 : FIELD_WIDTH - 16);
       if (boss) enemy.summonTimer = boss.summonInterval;
       state.enemies.push(enemy);
+      if (boss) emit?.({ type: 'titan-arrival', x: enemy.x, y: enemy.y, radius: enemy.bodyRadius });
       state.spawnTimer += PHASES[state.phase].spawnInterval;
     }
     return;
@@ -192,6 +193,7 @@ function updateWave(state, dt) {
 function applyHit(state, attack, emit) {
   const { fighter, target, direction, damage, shot } = attack;
   if (!target || target.hp <= 0) return;
+  if (fighter.boss) emit?.({ type: 'titan-impact', x: target.x, y: target.y, radius: fighter.radius });
   const opponents = direction === 1 ? state.enemies : state.allies;
   const targets = fighter.radius ? opponents.filter(opponent =>
     opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions ? opponent.y - target.y : 0) <= fighter.radius) : [target];
@@ -224,6 +226,7 @@ function releaseAttack(state, fighter, attack, direction, emit, hitBase) {
   emit?.({ type: 'attack', fighter, target, duration, shot });
   if (!target) {
     hitBase(damage);
+    if (fighter.boss) emit?.({ type: 'titan-impact', x: BASE_X, y: fighter.y, radius: fighter.radius });
     emit?.({ type: 'base', fighter });
   } else if (ranged) {
     state.projectiles.push({ fighter, target, direction, damage, remaining: duration, shot });
@@ -304,7 +307,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
 export function step(state, dt, emit) {
   if (state.status !== 'battle') return;
   state.elapsed += dt;
-  updateWave(state, dt);
+  updateWave(state, dt, emit);
   if (state.status !== 'battle') return;
   updateProjectiles(state, dt, emit);
   for (const boss of state.enemies) {

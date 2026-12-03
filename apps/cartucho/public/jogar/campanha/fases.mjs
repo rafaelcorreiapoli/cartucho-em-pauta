@@ -1,7 +1,7 @@
 export const BOSSES = {
-  'mamae-falei': { name: 'Mamãe Falei', title: 'O fiscal da câmera', hp: 1100, damage: 18, range: 135, radius: 42, speed: 23, attackInterval: 2.2, bodyRadius: 46, gold: 90, attackDuration: .8, boss: true },
-  marcal: { name: 'Pablo Marçal', title: 'O coach titã', hp: 2200, damage: 26, range: 24, radius: 52, speed: 32, attackInterval: 1.8, bodyRadius: 46, charge: 1.5, gold: 150, attackDuration: .7, boss: true },
-  bolsonaro: { name: 'Jair Bolsonaro', title: 'O último cercadão', hp: 3800, damage: 32, range: 38, radius: 60, speed: 21, attackInterval: 2.3, bodyRadius: 46, summonInterval: 14, gold: 250, attackDuration: 1, boss: true },
+  'mamae-falei': { name: 'Mamãe Falei', title: 'O fiscal da câmera', hp: 1100, damage: 22, range: 135, radius: 42, speed: 23, attackInterval: 2.2, bodyRadius: 46, gold: 90, attackDuration: .8, boss: true },
+  marcal: { name: 'Pablo Marçal', title: 'O coach titã', hp: 2200, damage: 30, range: 24, radius: 52, speed: 32, attackInterval: 1.8, bodyRadius: 46, charge: 1.5, gold: 150, attackDuration: .7, boss: true },
+  bolsonaro: { name: 'Jair Bolsonaro', title: 'O último cercadão', hp: 3800, damage: 36, range: 38, radius: 60, speed: 21, attackInterval: 2.3, bodyRadius: 46, summonInterval: 14, gold: 250, attackDuration: 1, boss: true },
 };
 
 const plans = [

@@ -485,3 +485,13 @@ test('the first cleared phase affords multiple entry talents and a new upgrade c
   assert.equal(UPGRADES.auditorio.cost, 300);
   assert.equal(UPGRADES.coalizao.cost, 5000);
 });
+
+test('smaller troops yield to titans on either side without displacing the titan', () => {
+  for (const titanFirst of [true, false]) {
+    const titan = { ...BOSSES.marcal, x: 500, y: 250 };
+    const soldier = { kind: 'quartel', hp: 36, x: 480, y: 250 };
+    separateTroops(titanFirst ? [titan, soldier] : [soldier, titan], 86, 944);
+    assert.deepEqual([titan.x, titan.y], [500, 250]);
+    assert.equal(titan.x - soldier.x, troopRadius(titan) + troopRadius(soldier));
+  }
+});

@@ -97,6 +97,7 @@ export function createBattleAudio(button, musicVolume) {
 export function createBattleEffects(context, audio, baseX, anchors) {
   let time = 0;
   let hits = [];
+  let bursts = [];
   let deaths = [];
   let projectiles = [];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,15 +105,22 @@ export function createBattleEffects(context, audio, baseX, anchors) {
   return {
     reset() {
       hits = [];
+      bursts = [];
       deaths = [];
       projectiles = [];
     },
     tick(dt) {
       time += dt;
+      bursts = bursts.filter(burst => time - burst.time < 1.1);
       hits = hits.filter(hit => time - hit.time < 0.32);
       deaths = deaths.filter(death => time - death.time < 4);
     },
     emit(event) {
+      if (event.type === 'titan-arrival' || event.type === 'titan-impact') {
+        bursts.push({ ...event, time });
+        if (event.type === 'titan-impact') audio.play('melee');
+        return;
+      }
       if (event.type === 'wave-cleared') {
         if (!event.last) audio.play('wave');
         return;
@@ -197,6 +205,37 @@ export function createBattleEffects(context, audio, baseX, anchors) {
           context.fillStyle = color;
           context.beginPath();
           context.arc(0, 0, 2.6, 0, Math.PI * 2); context.fill();
+        }
+        context.restore();
+      }
+      for (const burst of bursts) {
+        const age = time - burst.time;
+        const impact = burst.type === 'titan-impact';
+        const progress = Math.min(1, age / .55);
+        context.save();
+        context.translate(burst.x, burst.y);
+        context.scale(1, anchors.verticalScale());
+        if (impact && progress < 1) {
+          context.globalAlpha = (1 - progress) * .8;
+          context.strokeStyle = '#ffc36e';
+          context.lineWidth = 4 * (1 - progress) + 1;
+          context.beginPath();
+          context.ellipse(0, 0, burst.radius * (.18 + progress * .82),
+            burst.radius * (.1 + progress * .55), 0, 0, Math.PI * 2);
+          context.stroke();
+        }
+        const spread = reducedMotion ? .25 : Math.min(1, age * 1.8);
+        const count = reducedMotion ? 4 : 14;
+        for (let index = 0; index < count; index++) {
+          const angle = index * Math.PI * 2 / count;
+          const distance = burst.radius * spread * (.5 + (index % 4) * .16);
+          const spark = impact && age < .28 && index % 2 === 0;
+          context.fillStyle = spark ? '#ffcb63' : index % 2 ? '#a78460' : '#ddbd97';
+          context.globalAlpha = (1 - age / 1.1) * (spark ? .95 : .42);
+          context.beginPath();
+          context.arc(Math.cos(angle) * distance, Math.sin(angle) * distance * .55 - spread * 15,
+            spark ? 3 : 5 + spread * 7 + index % 3, 0, Math.PI * 2);
+          context.fill();
         }
         context.restore();
       }

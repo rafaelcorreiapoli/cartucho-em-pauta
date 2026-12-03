@@ -18,11 +18,14 @@ export function separateTroops(units, left, right) {
         if (distance >= minimum - 0.05) continue;
         const nx = distance > 0.001 ? dx / distance : 0;
         const ny = distance > 0.001 ? dy / distance : 1;
-        const shift = (minimum - distance) / 2;
-        first.x = Math.max(left, Math.min(right, first.x - nx * shift));
-        second.x = Math.max(left, Math.min(right, second.x + nx * shift));
-        first.y = Math.max(160, Math.min(350, first.y - ny * shift));
-        second.y = Math.max(160, Math.min(350, second.y + ny * shift));
+        const overlap = minimum - distance;
+        const firstShare = Boolean(first.boss) === Boolean(second.boss) ? .5 : first.boss ? 0 : 1;
+        const firstShift = overlap * firstShare;
+        const secondShift = overlap * (1 - firstShare);
+        first.x = Math.max(left, Math.min(right, first.x - nx * firstShift));
+        second.x = Math.max(left, Math.min(right, second.x + nx * secondShift));
+        first.y = Math.max(160, Math.min(350, first.y - ny * firstShift));
+        second.y = Math.max(160, Math.min(350, second.y + ny * secondShift));
         moved = true;
       }
     }
