@@ -126,7 +126,7 @@ test('defeat returns to phase one with the earned talents, souls and selected fa
 });
 
 test('the parish recruits pastors and healing lands on the blessing frame', () => {
-  const phase = startPhase(0, ['rede'], 1000);
+  const phase = startPhase(0, [], 1000);
   phase.gold = 500;
   assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(build(phase, 1, 'garagem'), false);
@@ -282,9 +282,8 @@ test('the vertical tree includes each talent below its prerequisites in the same
   assert.equal(displayed.size, Object.keys(UPGRADES).length);
   for (const [key, node] of Object.entries(UPGRADES)) {
     for (const parent of node.requires) {
-      if (UPGRADES[parent].category === node.category) {
-        assert.ok(displayed.get(parent) < displayed.get(key));
-      }
+      assert.equal(UPGRADES[parent].category, node.category);
+      assert.ok(displayed.get(parent) < displayed.get(key));
     }
   }
 });
@@ -384,28 +383,26 @@ test('campaign has thirty phases and one five-times-size titan at each milestone
   }
 });
 
-test('campaign units unlock one at a time in melee, ranged and magic order', () => {
-  const unlocks = [
-    ['organizacao', 'escudo', 25],
-    ['rua', 'movimento', 50],
-    ['auditorio', 'vigia', 75],
-    ['rede', 'rede', 110],
-    ['volume', 'garagem', 150],
-    ['gabinete', 'gabinete', 200],
+test('campaign units unlock independently in each branch', () => {
+  const branches = [
+    [['organizacao', 'escudo', 25], ['rua', 'movimento', 50]],
+    [['auditorio', 'vigia', 75], ['rede', 'rede', 110]],
+    [['volume', 'garagem', 150], ['gabinete', 'gabinete', 200]],
   ];
-  const state = startPhase();
-  for (const [index, [talent, building, cost]] of unlocks.entries()) {
-    assert.equal(buildingUnlocked(state, building), false);
-    for (const [laterTalent, , laterCost] of unlocks.slice(index + 1)) {
-      state.souls = laterCost;
-      assert.equal(buyUpgrade(state, laterTalent), false);
+  for (const [[first, firstBuilding, firstCost], [second, secondBuilding, secondCost]] of branches) {
+    const state = startPhase();
+    assert.equal(buildingUnlocked(state, firstBuilding), false);
+    assert.equal(buildingUnlocked(state, secondBuilding), false);
+    state.souls = secondCost;
+    assert.equal(buyUpgrade(state, second), false);
+    for (const [talent, building, cost] of [[first, firstBuilding, firstCost], [second, secondBuilding, secondCost]]) {
+      state.souls = cost - 1;
+      assert.equal(buyUpgrade(state, talent), false);
+      state.souls++;
+      assert.equal(buyUpgrade(state, talent), true);
+      assert.equal(state.souls, 0);
+      assert.equal(buildingUnlocked(state, building), true);
     }
-    state.souls = cost - 1;
-    assert.equal(buyUpgrade(state, talent), false);
-    state.souls++;
-    assert.equal(buyUpgrade(state, talent), true);
-    assert.equal(state.souls, 0);
-    assert.equal(buildingUnlocked(state, building), true);
   }
 });
 
