@@ -173,9 +173,6 @@ canvas { width: 100%; height: auto; aspect-ratio: 2; min-height: 260px; display:
 .report-actions button:last-child { background: linear-gradient(#d5ad56, #9d7230); border-color: #ecd18e; color: #fff5d5; text-shadow: 0 2px #5a3e1b; }
 .report-actions button:hover { filter: brightness(1.13); }
 .report-actions button:active { transform: translateY(2px); box-shadow: inset 0 2px #b9cd8b44, 0 2px #182b1a; }
-.report[data-outcome="defeat"] .report-card { background: radial-gradient(ellipse at top, #695541, #393a29 60%, #292f23); }
-.report[data-outcome="defeat"] .report-card h2 { color: #ffba8c; }
-.report[data-outcome="defeat"] .report-art { filter: saturate(.4) brightness(.85) drop-shadow(0 5px 2px #112218a0); }
 @media (max-width: 660px) {
   .operation { grid-template-columns: 1fr; }
   .front { grid-row: 1; }
