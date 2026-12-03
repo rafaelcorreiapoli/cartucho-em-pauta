@@ -34,7 +34,7 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(canvas);
 window.addEventListener('resize', resizeCanvas);
 const labels = Object.fromEntries([
-  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count', 'wave',
+  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count',
 ].map(id => [id, byId(id)]));
 const saveKey = 'base-aliada-campanha-v1';
 let canContinue = false;
@@ -46,6 +46,7 @@ let pointer;
 let errorTimer;
 const preview = byId('construction-cursor');
 const constructionError = byId('construction-error');
+const battleCountdown = byId('battle-countdown');
 let shownStatus;
 let previousTime;
 let accumulator = 0;
@@ -246,17 +247,22 @@ function reportAction(title, action) {
   byId('report-actions').append(button);
 }
 
+for (const resource of document.querySelectorAll('.resource')) {
+  resource.addEventListener('click', () => resource.focus());
+}
+
 for (const button of document.querySelectorAll('[data-faction]')) {
   button.addEventListener('click', () => {
-    if (state.status !== 'ready') return;
+    if (state.status !== 'ready' || !state.canChooseFaction) return;
     state = startPhase(state.phase, state.upgrades, state.souls, button.dataset.faction, state.collisions);
+    state.canChooseFaction = true;
     effects.reset();
     sync();
   });
 }
 
 function syncReport() {
-  byId('faction-choice').hidden = state.status !== 'ready';
+  byId('faction-choice').hidden = state.status !== 'ready' || !state.canChooseFaction;
   for (const button of document.querySelectorAll('[data-faction]')) {
     button.setAttribute('aria-pressed', String(button.dataset.faction === state.faction));
   }
@@ -281,7 +287,10 @@ function syncReport() {
     case 'ready':
       title.textContent = PHASES[state.phase].name;
       body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Cada inimigo derrotado rende ouro e uma Alma.';
-      reportAction('Iniciar defesa', () => { state.status = 'battle'; });
+      reportAction('Iniciar defesa', () => {
+        state.canChooseFaction = false;
+        state.status = 'battle';
+      });
       break;
     case 'intermission':
     case 'defeat': {
@@ -323,6 +332,7 @@ function syncTitle() {
 }
 byId('title-play').addEventListener('click', () => {
   state = startPhase(0, [], 0, state.faction, state.collisions);
+  state.canChooseFaction = true;
   effects.reset();
   cancelConstruction();
   shownStatus = null;
@@ -349,14 +359,6 @@ byId('collisions').addEventListener('click', () => {
   sync();
 });
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
-byId('change-faction').addEventListener('click', () => {
-  state = startPhase(state.phase, state.upgrades, state.souls, state.faction, state.collisions);
-  effects.reset();
-  selected = null;
-  shownStatus = null;
-  menu.close();
-  sync();
-});
 const tree = byId('upgrade-tree');
 const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key => {
   if (!buyUpgrade(state, key)) return;
@@ -445,10 +447,12 @@ function sync() {
   labels['phase-clock'].textContent = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   labels['allies-count'].textContent = state.allies.length;
   labels['enemies-count'].textContent = state.enemies.length;
-  const assaultLabel = !playing ? '' : !state.assaultStarted
-    ? 'Ataque em ' + Math.ceil(state.nextWave) + ' s'
-    : state.queue.length ? 'Reforços inimigos chegando' : 'Últimos inimigos no campo';
-  if (labels.wave.textContent !== assaultLabel) labels.wave.textContent = assaultLabel;
+  const showCountdown = playing && !state.assaultStarted && state.nextWave > 0;
+  battleCountdown.hidden = !showCountdown;
+  if (showCountdown) {
+    const warning = 'Inimigos chegando em ' + Math.ceil(state.nextWave) + ' s';
+    if (battleCountdown.textContent !== warning) battleCountdown.textContent = warning;
+  }
 
   const unlockedChoices = choices.filter(([kind]) => buildingUnlocked(state, kind));
   if (unlockedChoices.length !== availableChoices.length ||
