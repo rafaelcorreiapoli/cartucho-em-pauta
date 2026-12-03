@@ -3,6 +3,11 @@ import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites } from './defesa.mjs'
 const scrollKey = 'base-aliada-tree-scroll';
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
+export function talentIcon(key) {
+  const { icon, talentArt } = UPGRADES[key];
+  return (icon ?? 'talentos-a/' + (talentArt ?? key)) + '.webp';
+}
+
 export function branchLevels(category) {
   function level(key) {
     const parents = UPGRADES[key].requires.filter(parent => UPGRADES[parent].category === category);
@@ -140,7 +145,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     trigger.setAttribute('aria-label', upgrade.name);
     trigger.setAttribute('aria-expanded', 'false');
     const art = element('img', 'tree-card-art');
-    art.src = './arte/talentos-a/' + (upgrade.talentArt ?? key) + '.webp';
+    art.src = './arte/' + talentIcon(key);
     art.alt = '';
     art.width = 48;
     art.height = 48;
@@ -182,18 +187,11 @@ export function createUpgradeTree(scroller, balance, purchase) {
       popover.append(list);
     }
 
-    const footer = element('div', 'tree-card-footer');
-    const status = element('span', 'tree-card-status');
+    const status = element('p', 'tree-card-status');
     status.id = 'talento-status-' + key;
-    const button = element('button', 'tree-buy', 'Comprar');
-    button.type = 'button';
-    button.setAttribute('aria-describedby', status.id);
-    button.addEventListener('click', () => {
-      if (button.getAttribute('aria-disabled') === 'false') purchase(key);
-    });
-    footer.append(status, button);
-    popover.append(footer);
-    const node = { card, trigger, popover, status, button, requirements };
+    trigger.setAttribute('aria-describedby', status.id);
+    popover.append(status);
+    const node = { card, trigger, popover, status, requirements };
     function followPointer(event) {
       if (event.pointerType === 'mouse') showPopover(node, { x: event.clientX, y: event.clientY });
     }
@@ -204,7 +202,10 @@ export function createUpgradeTree(scroller, balance, purchase) {
     });
     popover.addEventListener('pointerenter', () => clearTimeout(closeTimer));
     popover.addEventListener('pointerleave', () => queueClose(node));
-    trigger.addEventListener('click', () => showPopover(node));
+    trigger.addEventListener('click', () => {
+      purchase(key);
+      showPopover(node);
+    });
     trigger.addEventListener('focus', () => {
       if (trigger.matches(':focus-visible')) showPopover(node);
     });
@@ -249,7 +250,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     },
     update(state) {
       balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
-      for (const [key, { card, trigger, status, button, requirements }] of cards) {
+      for (const [key, { card, trigger, status, requirements }] of cards) {
         const bought = state.upgrades.includes(key);
         const missing = new Set(missingPrerequisites(state, key));
         for (const [parent, link] of requirements) {
@@ -265,11 +266,10 @@ export function createUpgradeTree(scroller, balance, purchase) {
         else if (state.souls < cost) reason = 'Almas insuficientes';
         const price = cost.toLocaleString('pt-BR') + ' Almas';
         status.textContent = bought ? reason : [price, reason].filter(Boolean).join(' · ');
-        button.setAttribute('aria-disabled', String(Boolean(reason)));
-        button.textContent = bought ? 'Adquirida' : 'Comprar';
-        button.setAttribute('aria-label', bought ? UPGRADES[key].name + ' adquirida' : 'Comprar ' + UPGRADES[key].name);
         card.classList.toggle('is-bought', bought);
-        trigger.setAttribute('aria-label', bought ? UPGRADES[key].name + ', adquirida' : UPGRADES[key].name);
+        card.classList.toggle('is-available', !reason);
+        const name = UPGRADES[key].name;
+        trigger.setAttribute('aria-label', bought ? name + ', adquirida' : reason ? name : 'Comprar ' + name);
       }
     },
   };

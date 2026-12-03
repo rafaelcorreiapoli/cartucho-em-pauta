@@ -34,7 +34,7 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(canvas);
 window.addEventListener('resize', resizeCanvas);
 const labels = Object.fromEntries([
-  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count', 'wave',
+  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count',
 ].map(id => [id, byId(id)]));
 const saveKey = 'base-aliada-campanha-v1';
 let canContinue = false;
@@ -47,6 +47,7 @@ let pointer;
 let errorTimer;
 const preview = byId('construction-cursor');
 const constructionError = byId('construction-error');
+const battleCountdown = byId('battle-countdown');
 let shownStatus;
 let previousTime;
 let accumulator = 0;
@@ -286,34 +287,47 @@ function reportAction(title, action) {
   byId('report-actions').append(button);
 }
 
+for (const resource of document.querySelectorAll('.resource')) {
+  resource.addEventListener('click', () => resource.focus());
+}
+
 for (const button of document.querySelectorAll('[data-faction]')) {
   button.addEventListener('click', () => {
-    if (state.status !== 'ready') return;
+    if (state.status !== 'ready' || !state.canChooseFaction) return;
     state = startPhase(state.phase, state.upgrades, state.souls, button.dataset.faction, state.collisions);
+    state.canChooseFaction = true;
     effects.reset();
     sync();
   });
 }
 
+function treeNextPhase() {
+  if (state.status === 'defeat') return 1;
+  if (state.status === 'intermission') return state.phase + 2;
+  return null;
+}
+
 function syncReport() {
-  byId('faction-choice').hidden = state.status !== 'ready';
+  const nextPhase = treeNextPhase();
+  byId('faction-choice').hidden = state.status !== 'ready' || !state.canChooseFaction;
   for (const button of document.querySelectorAll('[data-faction]')) {
     button.setAttribute('aria-pressed', String(button.dataset.faction === state.faction));
   }
+  if (nextPhase !== null && !titleOpen && !tree.open) openTree();
   if (shownStatus === state.status) return;
   audio.play(state.status);
   shownStatus = state.status;
   byId('report').dataset.outcome = state.status;
   const summary = byId('report-summary');
   summary.replaceChildren();
-  if (['defeat', 'intermission', 'victory'].includes(state.status)) {
+  if (state.status === 'victory') {
     for (const text of [state.defeatedEnemies + ' inimigos derrotados', state.souls + ' Almas']) {
       const badge = document.createElement('span');
       badge.textContent = text;
       summary.append(badge);
     }
   }
-  byId('report').hidden = state.status === 'battle';
+  byId('report').hidden = state.status === 'battle' || nextPhase !== null;
   byId('report-actions').replaceChildren();
   const title = byId('report-title');
   const body = byId('report-text');
@@ -321,20 +335,11 @@ function syncReport() {
     case 'ready':
       title.textContent = PHASES[state.phase].name;
       body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Cada inimigo derrotado rende ouro e uma Alma.';
-      reportAction('Iniciar defesa', () => { state.status = 'battle'; });
-      break;
-    case 'intermission':
-    case 'defeat': {
-      const cleared = state.status === 'intermission';
-      title.textContent = cleared ? 'Setor defendido' : 'A base caiu';
-      body.textContent = cleared ? 'Mais um setor protegido! Reforce a defesa para a próxima batalha.' : 'Volte à fase 1 com as almas e os talentos que você acumulou.';
-      reportAction('Árvore de melhorias', openTree);
-      reportAction(cleared ? 'Próxima fase' : 'Voltar à fase 1', () => {
-        state = advance(state);
-        if (cleared) state.status = 'battle';
+      reportAction('Iniciar defesa', () => {
+        state.canChooseFaction = false;
+        state.status = 'battle';
       });
       break;
-    }
     case 'victory':
       title.textContent = 'Base defendida';
       body.textContent = 'O ataque final foi repelido. Você venceu a campanha.';
@@ -342,8 +347,8 @@ function syncReport() {
       reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls, state.faction, state.collisions); });
       break;
   }
-  if (state.status !== 'ready' && state.status !== 'battle' && !titleOpen) {
-    byId('report-actions').querySelector('button:not(:disabled)').focus();
+  if (!titleOpen && state.status === 'victory') {
+    byId('report-actions').querySelector('button').focus();
   }
 }
 
@@ -363,6 +368,7 @@ function syncTitle() {
 }
 byId('title-play').addEventListener('click', () => {
   state = startPhase(0, [], 0, state.faction, state.collisions);
+  state.canChooseFaction = true;
   effects.reset();
   cancelConstruction();
   shownStatus = null;
@@ -389,15 +395,8 @@ byId('collisions').addEventListener('click', () => {
   sync();
 });
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
-byId('change-faction').addEventListener('click', () => {
-  state = startPhase(state.phase, state.upgrades, state.souls, state.faction, state.collisions);
-  effects.reset();
-  selected = null;
-  shownStatus = null;
-  menu.close();
-  sync();
-});
 const tree = byId('upgrade-tree');
+const treeExit = byId('tree-exit');
 const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key => {
   if (!buyUpgrade(state, key)) return;
   audio.unlock();
@@ -408,9 +407,29 @@ const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key 
 
 function openTree() {
   upgrades.update(state);
+  const nextPhase = treeNextPhase();
+  treeExit.textContent = nextPhase === null ? 'Voltar à campanha' : 'Fase ' + nextPhase;
   tree.showModal();
   upgrades.restoreScroll();
 }
+
+tree.addEventListener('cancel', event => {
+  if (treeNextPhase() !== null) event.preventDefault();
+});
+
+treeExit.form.addEventListener('submit', event => {
+  if (treeNextPhase() === null) return;
+  event.preventDefault();
+  const advancing = state.status === 'intermission';
+  state = advance(state);
+  if (advancing) state.status = 'battle';
+  tree.close();
+  effects.reset();
+  selected = null;
+  sync();
+  if (advancing) choices[0][1].focus();
+  else byId('report-actions').querySelector('button').focus();
+});
 
 byId('tree-trigger').addEventListener('click', () => {
   menu.close();
@@ -485,10 +504,12 @@ function sync() {
   labels['phase-clock'].textContent = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   labels['allies-count'].textContent = state.allies.length;
   labels['enemies-count'].textContent = state.enemies.length;
-  const assaultLabel = !playing ? '' : !state.assaultStarted
-    ? 'Ataque em ' + Math.ceil(state.nextWave) + ' s'
-    : state.queue.length ? 'Reforços inimigos chegando' : 'Últimos inimigos no campo';
-  if (labels.wave.textContent !== assaultLabel) labels.wave.textContent = assaultLabel;
+  const showCountdown = playing && !state.assaultStarted && state.nextWave > 0;
+  battleCountdown.hidden = !showCountdown;
+  if (showCountdown) {
+    const warning = 'Inimigos chegando em ' + Math.ceil(state.nextWave) + ' s';
+    if (battleCountdown.textContent !== warning) battleCountdown.textContent = warning;
+  }
 
   const unlockedChoices = choices.filter(([kind]) => buildingUnlocked(state, kind));
   if (unlockedChoices.length !== availableChoices.length ||
@@ -503,7 +524,8 @@ function sync() {
     const name = buildingName(state.faction, kind);
     button.disabled = !playing || gold < cost;
     button.setAttribute('aria-pressed', String(kind === selected));
-    button.setAttribute('aria-label', name + ', ' + cost + ' de ouro');
+    const priceLabel = cost === 0 ? 'grátis' : cost + ' de ouro';
+    button.setAttribute('aria-label', name + ', ' + priceLabel);
     const key = buildingKeys[state.faction][kind];
     const label = button.querySelector('.building-name');
     if (button.dataset.shortcut !== key || label.textContent !== name) {
@@ -515,9 +537,9 @@ function sync() {
       button.dataset.shortcut = key;
       button.setAttribute('aria-keyshortcuts', key.toUpperCase());
     }
-    button.querySelector('small').textContent = cost;
+    button.querySelector('small').textContent = cost === 0 ? 'Grátis' : cost;
     button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + buildingRole(state.faction, kind) +
-      ' · ' + cost + ' de ouro';
+      ' · ' + priceLabel;
     button.classList.toggle('is-affordable', gold >= cost);
     button.classList.toggle('is-unaffordable', gold < cost);
   }

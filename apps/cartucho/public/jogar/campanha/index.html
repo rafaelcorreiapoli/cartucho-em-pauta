@@ -31,8 +31,12 @@
           <strong id="production-label"></strong>
         </div>
         <div class="resource-pair">
-          <div class="resource soul-label"><i aria-hidden="true"></i><span class="visually-hidden">Almas</span><strong id="souls"></strong></div>
-          <div class="resource gold-label"><i aria-hidden="true"></i><span class="visually-hidden">Ouro</span><strong id="gold"></strong></div>
+          <button class="resource soul-label" type="button" aria-labelledby="souls-label souls">
+            <i aria-hidden="true"></i><strong id="souls"></strong><span class="resource-popover" id="souls-label">Almas</span>
+          </button>
+          <button class="resource gold-label" type="button" aria-labelledby="gold-label gold">
+            <i aria-hidden="true"></i><strong id="gold"></strong><span class="resource-popover" id="gold-label">Ouro</span>
+          </button>
         </div>
       </div>
       <div class="grid-heading">
@@ -46,7 +50,6 @@
           <strong id="phase"></strong>
           <time id="phase-clock" aria-label="Tempo de batalha"></time>
         </div>
-        <div class="wave-status"><p id="wave" aria-live="polite"></p></div>
         <div class="unit-counts">
           <div class="unit-count allies"><i aria-hidden="true"></i><span class="unit-caption">Aliados</span><strong id="allies-count"></strong></div>
           <div class="unit-count enemies"><i aria-hidden="true"></i><span class="unit-caption">Horda</span><strong id="enemies-count"></strong></div>
@@ -75,7 +78,7 @@
             <img class="report-art" src="./arte/construcoes/diretorio.webp" alt="">
             <h2 id="report-title"></h2>
             <p id="report-text"></p>
-            <div id="faction-choice" class="faction-choice" role="group" aria-label="Escolha sua facção">
+            <div id="faction-choice" class="faction-choice" role="group" aria-label="Escolha sua facção" hidden>
               <button type="button" data-faction="esquerda">Frente da Esquerda</button>
               <button type="button" data-faction="direita">Bloco da Direita</button>
             </div>
@@ -87,12 +90,12 @@
     </section>
   </main>
   <img id="construction-cursor" alt="" hidden>
-  <div id="construction-error" role="alert" hidden></div>
+  <div id="construction-error" class="battle-message" role="alert" hidden></div>
+  <div id="battle-countdown" class="battle-message" role="timer" hidden></div>
   <dialog id="battle-menu" aria-labelledby="battle-menu-title">
     <div class="battle-menu-content">
       <h2 id="battle-menu-title">Base Aliada</h2>
       <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
-      <button type="button" id="change-faction">Trocar facção e reiniciar fase</button>
       <button type="button" id="collisions" aria-pressed="true">Colisão de tropas ligada</button>
       <button type="button" id="main-menu">Menu principal</button>
       <button type="button" id="sound" aria-pressed="true">Som ligado</button>
@@ -108,7 +111,7 @@
         <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
       </header>
       <div id="tree-scroll" class="tree-scroll" role="region" aria-label="Ramos da árvore" tabindex="0"></div>
-      <form class="tree-exit" method="dialog"><button type="submit" autofocus>Voltar à campanha</button></form>
+      <form class="tree-exit" method="dialog"><button id="tree-exit" type="submit" autofocus>Voltar à campanha</button></form>
     </div>
   </dialog>
 </body>

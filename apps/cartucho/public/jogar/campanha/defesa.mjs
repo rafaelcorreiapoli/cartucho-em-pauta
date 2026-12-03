@@ -14,6 +14,8 @@ export const TALENT_CATEGORIES = {
 };
 
 export const UPGRADES = {
+  primeiroLote: { name: 'Primeira construção grátis', description: 'A primeira construção de cada fase não custa ouro', cost: 10, freeFirstBuilding: true, icon: 'construcoes/diretorio', category: 'gerais', requires: [] },
+  partidaRapida: { name: 'Recrutamento adiantado', description: 'O primeiro ciclo de recrutamento de cada fase começa com 3 segundos adiantados', cost: 12, productionHeadStart: 3, icon: 'unidades/estudante-icone', category: 'mobilizacao', requires: [] },
   muralha: { name: 'Blindagem do palanque', description: '+80 de vida da base', cost: 15, health: 80, art: 'quartel', category: 'gerais', x: -280, y: -1150, requires: [] },
   bastiao: { name: 'Cercadinho reforçado', description: '+100 de vida da base', cost: 50, health: 100, art: 'quartel', category: 'gerais', x: -560, y: -1510, requires: ['muralha'] },
   cidadela: { name: 'Base blindada', description: '+140 de vida da base', cost: 1000, health: 140, art: 'quartel', category: 'gerais', x: -560, y: -1870, requires: ['bastiao'] },
@@ -63,7 +65,7 @@ export function missingPrerequisites(state, key) {
 }
 
 function campaignBonuses(upgrades) {
-  const bonuses = { health: 160, damage: 1, troopHealth: 1, interval: 1, gold: 75 + BUILDINGS.quartel.cost, attackSpeed: 1, constructionDiscount: 0, units: {} };
+  const bonuses = { health: 160, damage: 1, troopHealth: 1, interval: 1, gold: 75 + BUILDINGS.quartel.cost, attackSpeed: 1, constructionDiscount: 0, freeFirstBuilding: false, productionHeadStart: 0, units: {} };
   for (const key of upgrades) {
     const upgrade = UPGRADES[key];
     bonuses.health += upgrade.health ?? 0;
@@ -73,6 +75,8 @@ function campaignBonuses(upgrades) {
     bonuses.gold += upgrade.gold ?? 0;
     bonuses.attackSpeed += upgrade.attackSpeed ?? 0;
     bonuses.constructionDiscount += upgrade.constructionDiscount ?? 0;
+    bonuses.freeFirstBuilding ||= upgrade.freeFirstBuilding === true;
+    bonuses.productionHeadStart += upgrade.productionHeadStart ?? 0;
     if (upgrade.unitKind) {
       const specific = bonuses.units[upgrade.unitKind] ??= { damage: 1, health: 1, heal: 1 };
       specific.damage += upgrade.unitDamage ?? 0;
@@ -104,7 +108,7 @@ export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esque
   return {
     phase, collisions, faction: Object.hasOwn(FACTIONS, faction) ? faction : 'esquerda', upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold + phase * 35,
-    productionElapsed: 0,
+    productionElapsed: bonuses.productionHeadStart,
     plots: Array(15).fill(null),
     assaultStarted: false, defeatedEnemies: 0, nextWave: 12, queue: [], spawnTimer: 0,
     allies: [], enemies: [], projectiles: [], elapsed: 0, nextId: 0, nextShot: 0,
@@ -112,6 +116,7 @@ export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esque
 }
 
 export function constructionCost(state, kind) {
+  if (state.bonuses.freeFirstBuilding && state.plots.every(plot => plot === null)) return 0;
   return Math.ceil(BUILDINGS[kind].cost * (1 - Math.min(0.5, state.bonuses.constructionDiscount)));
 }
 
@@ -152,6 +157,7 @@ export function buyUpgrade(state, key) {
     state.hp += bonuses.health - state.maxHp;
     state.maxHp = bonuses.health;
     state.gold += bonuses.gold - state.bonuses.gold;
+    state.productionElapsed += bonuses.productionHeadStart - state.bonuses.productionHeadStart;
   }
   state.bonuses = bonuses;
   return true;
