@@ -75,6 +75,8 @@
       <button type="button" id="collisions" aria-pressed="true">Colisão de tropas ligada</button>
       <button type="button" id="animation-test" aria-pressed="false">Animação ampliada desligada (teste)</button>
       <button type="button" id="sound" aria-pressed="true">Som ligado</button>
+      <label class="music-volume" for="music-volume">Música <input id="music-volume" type="range" min="0" max="100" value="25"></label>
+      <small class="music-credit">“March of the Spoons” — <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700008" target="_blank" rel="noopener">Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>
       <form method="dialog"><button type="submit" autofocus>Voltar ao jogo</button></form>
     </div>
   </dialog>
@@ -84,15 +86,16 @@
         <div>
           <h2 id="tree-title">Árvore de melhorias</h2>
           <p id="tree-rules"></p>
-          <nav class="tree-root-nav" aria-label="Ramos da árvore">
-            <button type="button" data-tree-root="muralha">Fortificação</button>
-            <button type="button" data-tree-root="treino">Tropas</button>
-            <button type="button" data-tree-root="logistica">Mobilização</button>
-          </nav>
+          <nav class="tree-root-nav" id="tree-categories" aria-label="Ramos da árvore"></nav>
         </div>
         <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
       </header>
-      <canvas id="upgrade-graph" tabindex="0" aria-label="Árvore de melhorias. Arraste ou use as setas para mover a câmera. Clique numa melhoria para comprar."></canvas>
+      <canvas id="upgrade-graph" tabindex="0" aria-label="Árvore de melhorias. Arraste ou use as setas para mover. Use a roda ou mais e menos para zoom. Clique numa melhoria para comprar."></canvas>
+      <div class="tree-camera-controls" role="group" aria-label="Câmera da árvore">
+        <button type="button" id="tree-zoom-out" aria-label="Diminuir zoom">−</button>
+        <button type="button" id="tree-zoom-in" aria-label="Aumentar zoom">+</button>
+        <button type="button" id="tree-fit">Ver tudo</button>
+      </div>
       <div id="tree-keyboard-nodes" class="visually-hidden"></div>
       <section id="tree-tooltip" role="tooltip" hidden>
         <h3 id="tree-node-name"></h3>

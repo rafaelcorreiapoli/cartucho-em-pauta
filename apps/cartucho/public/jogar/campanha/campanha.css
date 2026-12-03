@@ -601,3 +601,32 @@ img { -webkit-user-drag: none; }
 
 .tree-root-nav { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; pointer-events: auto; }
 .tree-root-nav button { font: 400 .9rem 'Lilita One', sans-serif; padding: .35rem .55rem; background: #2e4632; color: #f5dca1; }
+
+.tree-root-nav button { border-color: var(--category-color); color: var(--category-color); }
+.tree-camera-controls { position: absolute; z-index: 2; right: 1.5rem; bottom: 1.25rem; display: flex; gap: .4rem; }
+.tree-camera-controls button { min-width: 2.5rem; font-family: 'Lilita One', sans-serif; background: #2b3e2e; border-color: #9e8f61; }
+
+/* Reserve separate space for the sprite, upgrade price and cycle meter. */
+.plot.is-built { --price-space: 2rem; --art-top: .15rem; }
+.plot.is-built .building-art {
+  position: absolute;
+  top: var(--art-top);
+  left: .25rem;
+  width: calc(100% - .5rem);
+  height: calc(100% - var(--art-top) - var(--price-space));
+  padding: 0;
+  transform-origin: 50% 100%;
+}
+.plot-price { bottom: .6rem; align-items: center; }
+.music-volume { display: flex; align-items: center; gap: .8rem; font: 1.1rem 'Lilita One', sans-serif; color: #ffe4a1; }
+.music-volume input { flex: 1; min-width: 0; accent-color: #c3d78a; }
+.music-credit { font-size: .68rem; line-height: 1.4; text-align: center; }
+.music-credit a { color: #f1d78f; }
+@media (min-width: 661px) and (max-height: 650px) {
+  .plot.is-built { --art-top: 0rem; --price-space: 1.65rem; }
+  .plot-price { bottom: .5rem; }
+  #battle-menu { padding: .8rem 1.2rem; }
+  .battle-menu-content { gap: .45rem; }
+  .battle-menu-content h2 { font-size: 1.8rem; margin: 0; }
+  .battle-menu-content button { min-height: 38px; padding: .35rem; font-size: 1rem; }
+}

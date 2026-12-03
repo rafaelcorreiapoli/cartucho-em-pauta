@@ -1,12 +1,21 @@
+export function rewardSize(gold) {
+  return Math.min(15, Math.max(10, 10 + Math.log2(Math.max(1, gold) / 8) * 2));
+}
+
 export const unitY = unit => unit.y ?? 213 + (unit.id * 61) % 102;
 
-export function createBattleAudio(button) {
+export function createBattleAudio(button, musicVolume) {
   const clips = {
     build: ['build', 0.32, 0.10],
     melee: ['melee-1', 0.19, 0.12],
     ranged: ['ranged-1', 0.19, 0.15],
     death: ['death', 0.25, 0.18],
-    intermission: ['complete', 0.34, 0.3],
+    levelup: ['upgrade', 0.4, 0.12],
+    talent: ['upgrade', 0.4, 0.12, 1.4],
+    select: ['select', 0.24, 0.08],
+    error: ['error', 0.27, 0.4],
+    wave: ['complete', 0.32, 0.5, 1.2],
+    intermission: ['hero-arrival', 0.3, 0.5],
     victory: ['victory', 0.42, 0.3],
     defeat: ['defeat', 0.4, 0.3],
   };
@@ -14,9 +23,35 @@ export function createBattleAudio(button) {
   const lastPlayed = new Map();
   let context;
   let master;
-  let enabled = true;
+  let enabled = localStorage.getItem('base-aliada-sound') !== 'off';
+  const music = new Audio('./audio/march-of-the-spoons.mp3');
+  music.loop = true;
+  music.preload = 'none';
+  const savedVolume = Number(localStorage.getItem('base-aliada-music-volume') ?? 25);
+  musicVolume.value = String(Number.isFinite(savedVolume) ? Math.max(0, Math.min(100, savedVolume)) : 25);
+  music.volume = Number(musicVolume.value) / 100;
+  let activated = false;
+
+  function syncSound() {
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = enabled ? 'Som ligado' : 'Som desligado';
+    if (master) master.gain.value = Number(enabled);
+    if (activated && enabled && !document.hidden && music.volume > 0) music.play().catch(() => {});
+    else music.pause();
+  }
+  syncSound();
+  musicVolume.addEventListener('input', () => {
+    music.volume = Number(musicVolume.value) / 100;
+    localStorage.setItem('base-aliada-music-volume', musicVolume.value);
+    unlock();
+  });
+  document.addEventListener('visibilitychange', syncSound);
+  document.addEventListener('pointerdown', unlock, { once: true });
+  document.addEventListener('keydown', unlock, { once: true });
 
   function unlock() {
+    activated = true;
+    syncSound();
     if (!enabled || !window.AudioContext) return;
     if (!context) {
       context = new AudioContext();
@@ -35,10 +70,8 @@ export function createBattleAudio(button) {
 
   button.addEventListener('click', () => {
     enabled = !enabled;
-    button.setAttribute('aria-pressed', String(enabled));
-    button.textContent = enabled ? 'Som ligado' : 'Som desligado';
-    if (enabled) unlock();
-    if (master) master.gain.value = Number(enabled);
+    localStorage.setItem('base-aliada-sound', enabled ? 'on' : 'off');
+    unlock();
   });
 
   return {
@@ -46,13 +79,14 @@ export function createBattleAudio(button) {
     play(name) {
       const buffer = buffers.get(name);
       if (!enabled || !buffer || context.state !== 'running') return;
-      const [, volume, interval] = clips[name];
+      const [, volume, interval, rate = 1] = clips[name];
       const now = context.currentTime;
       if (now - (lastPlayed.get(name) ?? -Infinity) < interval) return;
       lastPlayed.set(name, now);
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
+      source.playbackRate.value = rate;
       gain.gain.value = volume;
       source.connect(gain).connect(master);
       source.start();
@@ -79,6 +113,10 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       deaths = deaths.filter(death => time - death.time < 4);
     },
     emit(event) {
+      if (event.type === 'wave-cleared') {
+        if (!event.last) audio.play('wave');
+        return;
+      }
       if (event.type === 'death') {
         audio.play('death');
         deaths.push({ ...event, time });
@@ -172,21 +210,28 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       }
       for (const { target, gold, time: created } of deaths) {
         const age = time - created;
-        if (!gold || age >= 1.35) continue;
-        const x = target.x;
-        const y = unitY(target) - 48 - (reducedMotion ? 0 : age * 23);
-        context.globalAlpha = Math.min(1, (1.35 - age) * 4);
-        context.fillStyle = '#f9c54f';
-        context.strokeStyle = '#4d3217';
-        context.lineWidth = 2;
+        if (!gold || age >= 1.1) continue;
+        const verticalScale = anchors.verticalScale();
+        const y = unitY(target) - (34 + (reducedMotion ? 0 : age * 12)) * verticalScale;
+        const size = rewardSize(gold);
+        const radius = size * 0.3;
+        context.save();
+        context.translate(target.x, y);
+        context.scale(1, verticalScale);
+        context.globalAlpha = Math.min(.85, (1.1 - age) * 3);
+        context.fillStyle = '#e5bf5d';
+        context.strokeStyle = '#67502b';
+        context.lineWidth = 1;
         context.beginPath();
-        context.arc(x - 10, y - 5, 6, 0, Math.PI * 2);
+        context.arc(-radius - 3, -size * .32, radius, 0, Math.PI * 2);
         context.fill();
         context.stroke();
-        context.font = "400 19px 'Lilita One'";
-        context.lineWidth = 3;
-        context.strokeText('+' + gold, x, y);
-        context.fillText('+' + gold, x, y);
+        context.font = "400 " + size + "px 'Lilita One'";
+        context.lineWidth = 1.5;
+        context.strokeText('+' + gold, 1, 0);
+        context.fillStyle = '#ebce85';
+        context.fillText('+' + gold, 1, 0);
+        context.restore();
       }
       context.restore();
     },

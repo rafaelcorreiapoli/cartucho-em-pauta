@@ -1,4 +1,4 @@
-import { BASE_X, BUILDINGS, FACTIONS, UNITS, PHASES, UPGRADES, buildingName, unitName, buildingUnlocked, constructionCost, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
+import { BASE_X, BUILDINGS, FACTIONS, UNITS, PHASES, UPGRADES, TALENT_CATEGORIES, buildingName, unitName, buildingUnlocked, constructionCost, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
@@ -8,11 +8,12 @@ const byId = id => document.getElementById(id);
 document.addEventListener('dragstart', event => event.preventDefault());
 const canvas = document.querySelector('canvas');
 const context = canvas.getContext('2d');
-const audio = createBattleAudio(byId('sound'));
+const audio = createBattleAudio(byId('sound'), byId('music-volume'));
 let titleOpen = true;
 const effects = createBattleEffects(context, audio, BASE_X, {
   launch: unit => attackAnchor(unit, spriteHeightScale),
   impact: unit => impactAnchor(unit, spriteHeightScale),
+  verticalScale: () => spriteHeightScale,
 });
 const fieldWidth = canvas.width;
 const fieldHeight = canvas.height;
@@ -102,6 +103,7 @@ const sprites = {
 
 function showConstructionError(message) {
   clearTimeout(errorTimer);
+  audio.play('error');
   constructionError.textContent = message;
   constructionError.hidden = false;
   errorTimer = setTimeout(() => { constructionError.hidden = true; }, 2400);
@@ -155,6 +157,7 @@ const plots = state.plots.map((_, slot) => {
   button.addEventListener('click', event => {
     if (state.status !== 'battle') return;
     let placed = false;
+    let upgraded = false;
     if (selected) {
       if (state.plots[slot]) {
         showConstructionError('Este lote já está ocupado.');
@@ -170,17 +173,33 @@ const plots = state.plots.map((_, slot) => {
         if (!event.shiftKey) selected = null;
       }
     } else if (upgradeBuilding(state, slot)) {
-      audio.play('build');
+      upgraded = true;
+      audio.play('levelup');
     }
     sync();
-    if (placed && !reducedMotion.matches) {
-      button.querySelector('.building-art').animate([
+    if ((placed || upgraded) && !reducedMotion.matches) {
+      button.querySelector('.building-art').animate(upgraded ? [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.12, .88)', offset: .22 },
+        { transform: 'scale(.94, 1.1)', offset: .5 },
+        { transform: 'scale(1.04, .97)', offset: .75 },
+        { transform: 'scale(1)' },
+      ] : [
         { transform: 'translateY(-52px) rotate(-9deg) scale(.8)', opacity: .3 },
         { transform: 'translateY(4px) rotate(2deg) scale(1.12, .82)', opacity: 1, offset: .4 },
         { transform: 'translateY(-12px) rotate(-2deg) scale(.96, 1.06)', offset: .65 },
         { transform: 'translateY(2px) scale(1.04, .96)', offset: .83 },
         { transform: 'translateY(0) rotate(0) scale(1)' },
       ], { duration: 480, easing: 'ease-out' });
+      if (upgraded) {
+        for (const indicator of button.querySelectorAll('.plot-level, .plot-production, .plot-price')) {
+          indicator.animate([
+            { transform: 'scale(1)', color: '#fff4ca' },
+            { transform: 'scale(1.35)', color: '#ffe18b', offset: .35 },
+            { transform: 'scale(1)', color: '#fff4ca' },
+          ], { duration: 420, easing: 'ease-out' });
+        }
+      }
     }
   });
   byId('plots').append(button);
@@ -207,6 +226,7 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   button.append(price);
   button.addEventListener('click', () => {
     selected = kind;
+    audio.play('select');
     sync();
   });
   byId('buildings').append(button);
@@ -335,7 +355,7 @@ const graph = createUpgradeGraph(byId('upgrade-graph'), {
 function purchaseUpgrade(key) {
   if (!buyUpgrade(state, key)) return;
   audio.unlock();
-  audio.play('build');
+  audio.play('talent');
   sync();
   syncTree();
 }
@@ -354,9 +374,17 @@ tree.addEventListener('close', () => {
   syncTooltip();
 });
 
-for (const button of document.querySelectorAll('[data-tree-root]')) {
-  button.addEventListener('click', () => graph.focusNode(button.dataset.treeRoot));
+for (const category of Object.values(TALENT_CATEGORIES)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = category.name;
+  button.style.setProperty('--category-color', category.color);
+  button.addEventListener('click', () => graph.focusNode(category.root));
+  byId('tree-categories').append(button);
 }
+byId('tree-fit').addEventListener('click', () => graph.fitAll());
+byId('tree-zoom-in').addEventListener('click', () => graph.zoomBy(1.25));
+byId('tree-zoom-out').addEventListener('click', () => graph.zoomBy(0.8));
 
 for (const [key, upgrade] of Object.entries(UPGRADES)) {
   const button = document.createElement('button');
@@ -403,7 +431,7 @@ function syncTooltip() {
 }
 
 function syncTree() {
-  byId('tree-rules').textContent = 'Arraste para explorar. Passe o mouse para ver detalhes. Clique para comprar.';
+  byId('tree-rules').textContent = 'Arraste para explorar. Use a roda do mouse para zoom.';
   byId('tree-souls').textContent = state.souls + ' Almas';
   graph.update(state);
   syncTooltip();

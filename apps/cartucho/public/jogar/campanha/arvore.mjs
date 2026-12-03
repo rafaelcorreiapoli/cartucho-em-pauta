@@ -1,4 +1,4 @@
-import { UPGRADES, missingPrerequisites } from './defesa.mjs';
+import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites } from './defesa.mjs';
 
 const entries = Object.entries(UPGRADES);
 const halfSize = 48;
@@ -9,9 +9,20 @@ const bounds = {
   bottom: Math.max(...entries.map(([, node]) => node.y)) + 150,
 };
 
+export function fitTreeCamera(width, height) {
+  const zoom = Math.min(1, Math.max(1, width - 100) / (bounds.right - bounds.left),
+    Math.max(1, height - 230) / (bounds.bottom - bounds.top));
+  return {
+    zoom,
+    x: (bounds.left + bounds.right) / 2,
+    y: (bounds.top + bounds.bottom) / 2 - 35 / zoom,
+  };
+}
+
 export function createUpgradeGraph(canvas, { inspect, purchase }) {
   const context = canvas.getContext('2d');
-  const camera = { x: UPGRADES.muralha.x + 160, y: UPGRADES.muralha.y + 180 };
+  const camera = { x: 0, y: 0, zoom: 1 };
+  let initialized = false;
   const images = new Map();
   let width = 0;
   let height = 0;
@@ -20,12 +31,11 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
   let drag;
 
   function clampAxis(center, extent, min, max) {
-    if (extent * 2 >= max - min) return (min + max) / 2;
-    return Math.max(min + extent, Math.min(max - extent, center));
+    return Math.max(min - extent / 2, Math.min(max + extent / 2, center));
   }
 
   function project(node) {
-    return { x: node.x - camera.x + width / 2, y: node.y - camera.y + height / 2 };
+    return { x: (node.x - camera.x) * camera.zoom + width / 2, y: (node.y - camera.y) * camera.zoom + height / 2 };
   }
 
   function frame(x, y, size, inset = 0) {
@@ -45,33 +55,42 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
 
   function draw() {
     if (!state || !width || !height) return;
-    camera.x = clampAxis(camera.x, width / 2, bounds.left, bounds.right);
-    camera.y = clampAxis(camera.y, height / 2, bounds.top, bounds.bottom);
+    camera.x = clampAxis(camera.x, width / (2 * camera.zoom), bounds.left, bounds.right);
+    camera.y = clampAxis(camera.y, height / (2 * camera.zoom), bounds.top, bounds.bottom);
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     context.clearRect(0, 0, width, height);
+    context.scale(camera.zoom, camera.zoom);
+    context.translate(width / (2 * camera.zoom) - camera.x, height / (2 * camera.zoom) - camera.y);
+    context.textAlign = 'center';
+    context.font = "400 " + Math.max(24, 16 / camera.zoom) + "px 'Lilita One'";
+    for (const category of Object.values(TALENT_CATEGORIES)) {
+      context.fillStyle = category.color;
+      context.fillText(category.name, category.x, category.y);
+    }
     const owned = new Set(state.upgrades);
     for (const [key, node] of entries) {
-      const to = project(node);
+      const to = node;
       for (const requirement of node.requires) {
-        const from = project(UPGRADES[requirement]);
+        const from = UPGRADES[requirement];
         context.beginPath();
         context.moveTo(from.x, from.y);
         context.lineTo(to.x, to.y);
-        context.strokeStyle = owned.has(key) && owned.has(requirement) ? '#d5be77'
-          : owned.has(requirement) ? '#92b57d' : '#526253';
+        context.strokeStyle = owned.has(key) ? '#d5be77' : TALENT_CATEGORIES[node.category].color;
+        context.globalAlpha = owned.has(requirement) ? 1 : 0.35;
         context.lineWidth = owned.has(requirement) ? 3 : 2;
         context.stroke();
+        context.globalAlpha = 1;
       }
     }
     for (const [key, node] of entries) {
-      const { x, y } = project(node);
+      const { x, y } = node;
       const purchased = owned.has(key);
       const locked = missingPrerequisites(state, key).length > 0;
       const affordable = state.souls >= node.cost;
-      const border = purchased ? '#d5bc77' : locked ? '#788881' : affordable ? '#9dc894' : '#b57e6b';
+      const border = purchased ? '#d5bc77' : locked ? '#788881' : affordable ? TALENT_CATEGORIES[node.category].color : '#b57e6b';
       context.save();
       context.shadowColor = '#0b140c';
-      context.shadowBlur = 8;
+      context.shadowBlur = camera.zoom > .65 ? 8 : 0;
       context.shadowOffsetY = 4;
       frame(x, y, halfSize);
       context.fillStyle = purchased ? '#645835' : locked ? '#27332f' : affordable ? '#426044' : '#563b34';
@@ -138,6 +157,10 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
     height = rect.height;
     canvas.width = Math.round(width * (window.devicePixelRatio || 1));
     canvas.height = Math.round(height * (window.devicePixelRatio || 1));
+    if (!initialized || camera.zoom < fitTreeCamera(width, height).zoom) {
+      Object.assign(camera, fitTreeCamera(width, height));
+      initialized = true;
+    }
     draw();
   }).observe(canvas);
 
@@ -149,7 +172,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
   function hit(point) {
     return entries.find(([, node]) => {
       const center = project(node);
-      return Math.abs(point.x - center.x) <= halfSize && point.y >= center.y - halfSize && point.y <= center.y + 73;
+      return Math.abs(point.x - center.x) <= halfSize * camera.zoom && point.y >= center.y - halfSize * camera.zoom && point.y <= center.y + 73 * camera.zoom;
     })?.[0];
   }
 
@@ -171,8 +194,8 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       if (!drag.moved && Math.hypot(point.x - drag.x, point.y - drag.y) <= 5) return;
       drag.moved = true;
       canvas.classList.add('is-dragging');
-      camera.x = drag.originX - (point.x - drag.x);
-      camera.y = drag.originY - (point.y - drag.y);
+      camera.x = drag.originX - (point.x - drag.x) / camera.zoom;
+      camera.y = drag.originY - (point.y - drag.y) / camera.zoom;
       clearHover();
       return;
     }
@@ -193,20 +216,41 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
     canvas.classList.remove('is-dragging');
   });
   canvas.addEventListener('pointerleave', clearHover);
+  function zoomBy(factor, point = { x: width / 2, y: height / 2 }) {
+    const overview = fitTreeCamera(width, height);
+    const next = Math.min(1.5, Math.max(overview.zoom, camera.zoom * factor));
+    if (next === overview.zoom) {
+      Object.assign(camera, overview);
+    } else {
+      camera.x += (point.x - width / 2) * (1 / camera.zoom - 1 / next);
+      camera.y += (point.y - height / 2) * (1 / camera.zoom - 1 / next);
+      camera.zoom = next;
+    }
+    clearHover();
+  }
+
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
-    if (event.ctrlKey) return;
-    camera.x += event.deltaX;
-    camera.y += event.deltaY;
-    clearHover();
+    if (event.shiftKey) {
+      camera.x += event.deltaX / camera.zoom;
+      camera.y += event.deltaY / camera.zoom;
+      clearHover();
+    } else {
+      zoomBy(Math.exp(-event.deltaY * .002), localPoint(event));
+    }
   }, { passive: false });
   canvas.addEventListener('keydown', event => {
     const directions = { ArrowLeft: [-75, 0], ArrowRight: [75, 0], ArrowUp: [0, -75], ArrowDown: [0, 75] };
     const direction = directions[event.key];
+    if (['+', '=', '-'].includes(event.key)) {
+      event.preventDefault();
+      zoomBy(event.key === '-' ? 0.8 : 1.25);
+      return;
+    }
     if (!direction) return;
     event.preventDefault();
-    camera.x += direction[0];
-    camera.y += direction[1];
+    camera.x += direction[0] / camera.zoom;
+    camera.y += direction[1] / camera.zoom;
     clearHover();
   });
 
@@ -215,7 +259,13 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       state = campaign;
       draw();
     },
+    zoomBy,
+    fitAll() {
+      Object.assign(camera, fitTreeCamera(width, height));
+      clearHover();
+    },
     focusNode(key) {
+      camera.zoom = 1;
       camera.x = UPGRADES[key].x;
       camera.y = UPGRADES[key].y;
       hovered = key;

@@ -2,43 +2,52 @@ import { separateTroops } from './colisao.mjs';
 import { BUILDINGS, FACTIONS, UNITS, buildingUnlocked } from './catalogo.mjs';
 export { BUILDINGS, FACTIONS, UNITS, buildingName, unitName, buildingUnlocked } from './catalogo.mjs';
 
+export const TALENT_CATEGORIES = {
+  gerais: { name: 'Gerais', color: '#d7bc7d', root: 'muralha', x: 0, y: -820 },
+  melee: { name: 'Corpo a corpo', color: '#e3a278', root: 'organizacao', x: -710, y: -410 },
+  ranged: { name: 'Distância', color: '#a3cf8d', root: 'auditorio', x: 710, y: -410 },
+  magic: { name: 'Magia', color: '#9cdce3', root: 'volume', x: 710, y: 410 },
+  mobilizacao: { name: 'Mobilização', color: '#e6ce72', root: 'logistica', x: 0, y: 820 },
+  suporte: { name: 'Suporte', color: '#a7c6f0', root: 'saude', x: -710, y: 410 },
+};
+
 export const UPGRADES = {
-  muralha: { name: 'Blindagem do palanque', description: '+80 de vida da base', cost: 2, health: 80, art: 'quartel', x: -178, y: -1169, requires: [] },
-  bastiao: { name: 'Cercadinho reforçado', description: '+100 de vida da base', cost: 3, health: 100, art: 'quartel', x: -374, y: -940, requires: ['muralha'] },
-  cidadela: { name: 'Base blindada', description: '+140 de vida da base', cost: 5, health: 140, art: 'quartel', x: -558, y: -701, requires: ['bastiao'] },
-  abrigo: { name: 'Tenda do cafezinho', description: '+20% de vida das tropas', cost: 3, troopHealth: 0.2, art: 'quartel', x: -712, y: -998, requires: ['muralha'] },
-  perimetro: { name: 'Palanque fechado', description: '+160 de vida da base e +15% de vida das tropas', cost: 6, health: 160, troopHealth: 0.15, art: 'quartel', x: -718, y: -445, requires: ['cidadela', 'abrigo'] },
+  muralha: { name: 'Blindagem do palanque', description: '+80 de vida da base', cost: 2, health: 80, art: 'quartel', category: 'gerais', x: -280, y: -1150, requires: [] },
+  bastiao: { name: 'Cercadinho reforçado', description: '+100 de vida da base', cost: 3, health: 100, art: 'quartel', category: 'gerais', x: -560, y: -1510, requires: ['muralha'] },
+  cidadela: { name: 'Base blindada', description: '+140 de vida da base', cost: 5, health: 140, art: 'quartel', category: 'gerais', x: -560, y: -1870, requires: ['bastiao'] },
+  abrigo: { name: 'Tenda do cafezinho', description: '+20% de vida das tropas', cost: 3, troopHealth: 0.2, art: 'quartel', category: 'gerais', x: 0, y: -1510, requires: ['muralha'] },
+  perimetro: { name: 'Palanque fechado', description: '+160 de vida da base e +15% de vida das tropas', cost: 6, health: 160, troopHealth: 0.15, art: 'quartel', category: 'gerais', x: -280, y: -2230, requires: ['cidadela', 'abrigo'] },
 
-  treino: { name: 'Militância calejada', description: '+30% de dano das tropas', cost: 2, damage: 0.3, art: 'vigia', x: 612, y: 876, requires: [] },
-  vanguarda: { name: 'Casca grossa', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3, art: 'vigia', x: 256, y: 992, requires: ['treino'] },
-  elite: { name: 'Tropa do gabinete', description: '+45% de dano das tropas', cost: 5, damage: 0.45, art: 'vigia', x: -10, y: 796, requires: ['vanguarda'] },
-  preciso: { name: 'Na ponta da língua', description: '+20% de dano das tropas', cost: 3, damage: 0.2, art: 'vigia', x: 270, y: 685, requires: ['treino'] },
-  companhia: { name: 'Fechados com a base', description: '+35% de vida e +25% de dano das tropas', cost: 6, troopHealth: 0.35, damage: 0.25, art: 'vigia', x: -212, y: 574, requires: ['elite', 'preciso'] },
+  treino: { name: 'Militância calejada', description: '+30% de dano das tropas', cost: 2, damage: 0.3, art: 'vigia', category: 'gerais', x: 280, y: -1150, requires: [] },
+  vanguarda: { name: 'Casca grossa', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3, art: 'vigia', category: 'gerais', x: 280, y: -1510, requires: ['treino'] },
+  elite: { name: 'Tropa do gabinete', description: '+45% de dano das tropas', cost: 5, damage: 0.45, art: 'vigia', category: 'gerais', x: 280, y: -1870, requires: ['vanguarda'] },
+  preciso: { name: 'Na ponta da língua', description: '+20% de dano das tropas', cost: 3, damage: 0.2, art: 'vigia', category: 'gerais', x: 840, y: -1510, requires: ['treino'] },
+  companhia: { name: 'Fechados com a base', description: '+35% de vida e +25% de dano das tropas', cost: 6, troopHealth: 0.35, damage: 0.25, art: 'vigia', category: 'gerais', x: 560, y: -2230, requires: ['elite', 'preciso'] },
 
-  logistica: { name: 'Chama no grupo', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8, art: 'garagem', x: 1249, y: -41, requires: [] },
-  reserva: { name: 'Fundo do cafezinho', description: '+30 de ouro no início da fase', cost: 3, gold: 30, art: 'garagem', x: 981, y: 99, requires: ['logistica'] },
-  convocacao: { name: 'Todo mundo na rua', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75, art: 'garagem', x: 682, y: 62, requires: ['reserva'] },
-  depositos: { name: 'Vaquinha da base', description: '+25 de ouro no início da fase', cost: 3, gold: 25, art: 'garagem', x: 892, y: -196, requires: ['logistica'] },
-  corredores: { name: 'Excursão para Brasília', description: 'Intervalo de recrutamento 15% menor e +40 de ouro inicial', cost: 6, interval: 0.85, gold: 40, art: 'garagem', x: 385, y: 19, requires: ['convocacao', 'depositos'] },
+  logistica: { name: 'Chama no grupo', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8, art: 'garagem', category: 'mobilizacao', x: 0, y: 1150, requires: [] },
+  reserva: { name: 'Fundo do cafezinho', description: '+30 de ouro no início da fase', cost: 3, gold: 30, art: 'garagem', category: 'mobilizacao', x: 280, y: 1510, requires: ['logistica'] },
+  convocacao: { name: 'Todo mundo na rua', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75, art: 'garagem', category: 'mobilizacao', x: 280, y: 1870, requires: ['reserva'] },
+  depositos: { name: 'Vaquinha da base', description: '+25 de ouro no início da fase', cost: 3, gold: 25, art: 'garagem', category: 'mobilizacao', x: -280, y: 1510, requires: ['logistica'] },
+  corredores: { name: 'Excursão para Brasília', description: 'Intervalo de recrutamento 15% menor e +40 de ouro inicial', cost: 6, interval: 0.85, gold: 40, art: 'garagem', category: 'mobilizacao', x: 0, y: 2230, requires: ['convocacao', 'rua'] },
 
-  comando: { name: 'Acordão de emergência', description: '+80 de vida da base e +30% de dano das tropas', cost: 7, health: 80, damage: 0.3, art: 'vigia', x: -681, y: 329, requires: ['perimetro', 'companhia'] },
-  retaguarda: { name: 'Apoio nos bastidores', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 7, troopHealth: 0.25, gold: 45, art: 'garagem', x: -72, y: 302, requires: ['companhia', 'corredores'] },
-  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e intervalo de recrutamento 20% menor', cost: 9, health: 150, interval: 0.8, art: 'quartel', x: -381, y: 309, requires: ['comando', 'retaguarda'] },
-  organizacao: { name: 'Carteirinha carimbada', description: 'Libera a construção de organização e sua tropa de escudo', cost: 2, unlock: 'escudo', art: 'quartel', x: 499, y: -1212, requires: ['muralha'] },
-  saude: { name: 'Plantão da base', description: 'Libera o posto de saúde, que recruta curandeiros', cost: 3, unlock: 'saude', art: 'vigia', x: 1246, y: -1019, requires: ['organizacao'] },
-  rede: { name: 'Gabinete do textão', description: 'Libera a central digital, com ataques em área', cost: 3, unlock: 'rede', art: 'vigia', x: 1349, y: 589, requires: ['treino'] },
-  rua: { name: 'Bora pra rua', description: 'Libera mobilização de rua e tropas de investida', cost: 2, unlock: 'movimento', art: 'garagem', x: 1396, y: 220, requires: ['logistica'] },
-  gabinete: { name: 'Cargo de confiança', description: 'Libera o gabinete e sua tropa de elite', cost: 6, unlock: 'gabinete', art: 'quartel', x: 1669, y: 84, requires: ['saude', 'rede', 'rua'] },
-  faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 2, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', x: 510, y: 1159, requires: ['treino'] },
-  auditorio: { name: 'Microfone aberto', description: '+30% de dano das tropas de comunicação', cost: 3, unitKind: 'vigia', unitDamage: 0.3, art: 'vigia', x: 552, y: 580, requires: ['preciso'] },
-  volume: { name: 'Discurso incendiário', description: '+35% de dano das tropas de magia', cost: 3, unitKind: 'garagem', unitDamage: 0.35, art: 'garagem', x: 205, y: 1289, requires: ['vanguarda'] },
-  colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 3, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', x: 408, y: -1499, requires: ['organizacao'] },
-  receita: { name: 'Receita de cafezinho', description: '+50% de cura do posto de saúde', cost: 4, unitKind: 'saude', unitHeal: 0.5, art: 'vigia', x: 1169, y: -729, requires: ['saude'] },
-  viral: { name: 'Foi de corrente', description: '+30% de dano das tropas digitais', cost: 4, unitKind: 'rede', unitDamage: 0.3, art: 'vigia', x: 1432, y: 878, requires: ['rede'] },
-  buzina: { name: 'Buzinaço', description: '+40% de dano das tropas de mobilização de rua', cost: 3, unitKind: 'movimento', unitDamage: 0.4, art: 'garagem', x: 1121, y: 365, requires: ['rua'] },
-  emenda: { name: 'Emenda do relator', description: '+35% de vida das tropas do gabinete', cost: 5, unitKind: 'gabinete', unitHealth: 0.35, art: 'quartel', x: 1928, y: 236, requires: ['gabinete'] },
-  disciplina: { name: 'Questão de ordem', description: 'Ataques de todas as tropas 15% mais rápidos', cost: 5, attackSpeed: 0.15, art: 'vigia', x: 838, y: 474, requires: ['auditorio', 'buzina'] },
-  mutirao: { name: 'Mutirão de domingo', description: 'Construções custam 15% menos ouro', cost: 4, constructionDiscount: 0.15, art: 'garagem', x: 1058, y: -450, requires: ['depositos', 'receita'] },
+  comando: { name: 'Acordão de emergência', description: '+80 de vida da base e +30% de dano das tropas', cost: 7, health: 80, damage: 0.3, art: 'vigia', category: 'gerais', x: 0, y: -2590, requires: ['perimetro', 'companhia'] },
+  retaguarda: { name: 'Apoio nos bastidores', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 7, troopHealth: 0.25, gold: 45, art: 'garagem', category: 'mobilizacao', x: 0, y: 2950, requires: ['buzina', 'mutirao'] },
+  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e intervalo de recrutamento 20% menor', cost: 9, health: 150, interval: 0.8, art: 'quartel', category: 'gerais', x: 280, y: -2950, requires: ['comando', 'disciplina'] },
+  organizacao: { name: 'Carteirinha carimbada', description: 'Libera a construção de organização e sua tropa de escudo', cost: 2, unlock: 'escudo', art: 'quartel', category: 'melee', x: -996, y: -575, requires: [] },
+  saude: { name: 'Plantão da base', description: 'Libera o posto de saúde, que recruta curandeiros', cost: 3, unlock: 'saude', art: 'vigia', category: 'suporte', x: -996, y: 575, requires: [] },
+  rede: { name: 'Gabinete do textão', description: 'Libera a central digital, com ataques em área', cost: 3, unlock: 'rede', art: 'vigia', category: 'ranged', x: 1308, y: -755, requires: ['auditorio'] },
+  rua: { name: 'Bora pra rua', description: 'Libera mobilização de rua e tropas de investida', cost: 2, unlock: 'movimento', art: 'garagem', category: 'mobilizacao', x: -280, y: 1870, requires: ['depositos'] },
+  gabinete: { name: 'Cargo de confiança', description: 'Libera o gabinete e sua tropa de elite', cost: 6, unlock: 'gabinete', art: 'quartel', category: 'magic', x: 1308, y: 755, requires: ['volume'] },
+  faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 2, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', category: 'melee', x: -1448, y: -513, requires: ['organizacao'] },
+  auditorio: { name: 'Microfone aberto', description: '+30% de dano das tropas de comunicação', cost: 3, unitKind: 'vigia', unitDamage: 0.3, art: 'vigia', category: 'ranged', x: 996, y: -575, requires: [] },
+  volume: { name: 'Discurso incendiário', description: '+35% de dano das tropas de magia', cost: 3, unitKind: 'garagem', unitDamage: 0.35, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
+  colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 3, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', category: 'melee', x: -1168, y: -997, requires: ['organizacao'] },
+  receita: { name: 'Receita de cafezinho', description: '+50% de cura do posto de saúde', cost: 4, unitKind: 'saude', unitHeal: 0.5, art: 'vigia', category: 'suporte', x: -1308, y: 755, requires: ['saude'] },
+  viral: { name: 'Foi de corrente', description: '+30% de dano das tropas digitais', cost: 4, unitKind: 'rede', unitDamage: 0.3, art: 'vigia', category: 'ranged', x: 1619, y: -935, requires: ['rede'] },
+  buzina: { name: 'Buzinaço', description: '+40% de dano das tropas de mobilização de rua', cost: 3, unitKind: 'movimento', unitDamage: 0.4, art: 'garagem', category: 'mobilizacao', x: 280, y: 2590, requires: ['corredores'] },
+  emenda: { name: 'Emenda do relator', description: '+35% de vida das tropas do gabinete', cost: 5, unitKind: 'gabinete', unitHealth: 0.35, art: 'quartel', category: 'magic', x: 1619, y: 935, requires: ['gabinete'] },
+  disciplina: { name: 'Questão de ordem', description: 'Ataques de todas as tropas 15% mais rápidos', cost: 5, attackSpeed: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2590, requires: ['companhia'] },
+  mutirao: { name: 'Mutirão de domingo', description: 'Construções custam 15% menos ouro', cost: 4, constructionDiscount: 0.15, art: 'garagem', category: 'mobilizacao', x: -280, y: 2590, requires: ['corredores'] },
 
 };
 
@@ -310,6 +319,7 @@ export function step(state, dt, emit) {
   } else if (state.wave === state.clearedWaves && !state.queue.length && !state.enemies.length && !state.projectiles.length) {
     state.clearedWaves++;
     state.souls++;
+    emit?.({ type: 'wave-cleared', last: state.clearedWaves === PHASES[state.phase].waves.length });
     if (state.clearedWaves === PHASES[state.phase].waves.length) {
       state.souls++;
       state.status = state.phase === PHASES.length - 1 ? 'victory' : 'intermission';
