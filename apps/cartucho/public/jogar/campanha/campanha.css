@@ -684,6 +684,7 @@ img { -webkit-user-drag: none; }
   position: absolute;
   inset: 12px 8px auto;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: .65rem;

@@ -160,7 +160,7 @@ document.addEventListener('keydown', event => {
       titleOpen || menu.open || tree.open || state.status !== 'battle') return;
 
   const key = event.key.toLowerCase();
-  const control = /^[1-3]$/.test(key) ? speedButtons[Number(key) - 1] :
+  const control = speedButtons.find(button => button.dataset.speed === key) ??
     availableChoices.find(([, button]) => button.dataset.shortcut === key)?.[1];
   if (!control || control.disabled) return;
   event.preventDefault();
