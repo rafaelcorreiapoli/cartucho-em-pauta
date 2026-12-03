@@ -7,6 +7,30 @@ import { access } from 'node:fs/promises';
 import { test } from 'node:test';
 import { BUILDINGS, assaultQueue, ENEMY_ELITES, placementBonuses, placementPreview, productionInterval, constructionCost, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
+test('basic branch talents improve the intended recruits and stack with general talents', () => {
+  const phase = startPhase(0, ['treino', 'prontidao', 'marcha', 'passoFirme', 'miraTreinada',
+    'abrigoDosArqueiros', 'tiroRapido', 'poderArcano', 'conjuracaoAgil', 'equipeResistente',
+    'atendimentoRapido'], 0, 'esquerda', false);
+  const kinds = ['quartel', 'vigia', 'gabinete', 'garagem', 'escudo'];
+  for (const [slot, kind] of kinds.entries()) phase.plots[slot] = { kind, level: 1 };
+  phase.status = 'battle';
+  phase.productionElapsed = productionInterval(phase) - .01;
+  step(phase, .02);
+
+  const [infantry, archer, mage, healer, shield] = phase.allies;
+  const closeTo = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, actual + ' vs ' + expected);
+  closeTo(infantry.speed, UNITS.quartel.speed * 1.10 * 1.15);
+  closeTo(archer.damage, UNITS.vigia.damage * 1.20 * 1.15);
+  closeTo(archer.maxHp, UNITS.vigia.hp * 1.20);
+  closeTo(archer.attackInterval, UNITS.vigia.attackInterval / (1.10 * 1.12));
+  closeTo(mage.damage, UNITS.gabinete.damage * 1.20 * 1.20);
+  closeTo(mage.attackInterval, UNITS.gabinete.attackInterval / (1.10 * 1.12));
+  closeTo(healer.maxHp, UNITS.garagem.hp * 1.20);
+  closeTo(healer.attackInterval, UNITS.garagem.attackInterval / (1.10 * 1.15));
+  closeTo(shield.speed, UNITS.escudo.speed * 1.10);
+  closeTo(shield.attackInterval, UNITS.escudo.attackInterval / 1.10);
+});
+
 test('placement bonuses require talents and affect both previews and production', () => {
   const talents = ['diretoriosVizinhos', 'arqueirosProtegidos', 'sindicatosAlinhados', 'humanasDiversas'];
   const phase = startPhase(0, talents, 0, 'esquerda', false);
