@@ -90,6 +90,7 @@ export function createBattleEffects(context, audio, baseX) {
         y: target ? unitY(target) - 20 : unitY(fighter) - 10,
         fromX: fighter.x,
         fromY: unitY(fighter) - 22,
+        magic: fighter.kind === 'garagem',
         blood: Boolean(target) && event.type !== 'heal', healing: event.type === 'heal', ranged, time,
       });
     },
@@ -116,12 +117,18 @@ export function createBattleEffects(context, audio, baseX) {
         const age = time - hit.time;
         context.globalAlpha = 1 - age / 0.32;
         if (hit.ranged && age < 0.12) {
-          context.strokeStyle = '#ffd884';
+          context.strokeStyle = hit.magic ? '#a7e8ee' : '#ffd884';
           context.lineWidth = 2;
           context.beginPath();
           context.moveTo(hit.fromX, hit.fromY);
           context.lineTo(hit.x, hit.y);
           context.stroke();
+          if (hit.magic) {
+            context.fillStyle = '#dbfbff';
+            context.beginPath();
+            context.arc(hit.x, hit.y, 4, 0, Math.PI * 2);
+            context.fill();
+          }
         }
         const spread = reducedMotion ? 0 : age * 45;
         context.fillStyle = hit.healing ? '#a7efaa' : hit.blood ? '#a22e28' : '#f9daa1';

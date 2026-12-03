@@ -2,6 +2,7 @@ import { BASE_X, BUILDINGS, FACTIONS, UNITS, PHASES, UPGRADES, buildingName, uni
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
+import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell } from './sprites.mjs';
 
 const byId = id => document.getElementById(id);
 document.addEventListener('dragstart', event => event.preventDefault());
@@ -82,6 +83,14 @@ function image(file) {
   return result;
 }
 
+let expandedAnimation = false;
+try {
+  expandedAnimation = localStorage.getItem('base-aliada-animation-test') === 'true';
+} catch {
+  // A blocked storage area leaves the test disabled for this session.
+}
+const basicArt = new Map([...Object.values(BASIC_SPRITES), EXPANDED_MELEE].map(sprite =>
+  [sprite.file, image(sprite.file)]));
 const sprites = {
   ally: image('left-animation-packed.webp'),
   enemy: image('right-animation-packed.webp'),
@@ -284,6 +293,15 @@ byId('title-play').addEventListener('click', () => {
   byId('report-actions').querySelector('button')?.focus();
 });
 byId('title-settings').addEventListener('click', () => menu.showModal());
+byId('animation-test').addEventListener('click', () => {
+  expandedAnimation = !expandedAnimation;
+  try {
+    localStorage.setItem('base-aliada-animation-test', String(expandedAnimation));
+  } catch {
+    // The toggle remains usable for this session.
+  }
+  sync();
+});
 byId('collisions').addEventListener('click', () => {
   state.collisions = !state.collisions;
   sync();
@@ -389,6 +407,9 @@ function syncTree() {
 
 function sync() {
   const phase = PHASES[state.phase];
+  byId('animation-test').setAttribute('aria-pressed', String(expandedAnimation));
+  byId('animation-test').textContent = expandedAnimation
+    ? 'Animação ampliada ligada (teste)' : 'Animação ampliada desligada (teste)';
   byId('collisions').textContent = state.collisions ? 'Colisão de tropas ligada' : 'Colisão de tropas desligada';
   byId('collisions').setAttribute('aria-pressed', String(state.collisions));
   const playing = state.status === 'battle';
@@ -503,23 +524,34 @@ function sync() {
 
 function drawUnit(unit, enemy, y, deathAge) {
   const useLeft = (state.faction === 'esquerda') !== enemy;
-  const atlas = useLeft ? sprites.ally : sprites.enemy;
+  const kind = unit.kind === 'raider' ? 'quartel' : unit.kind;
+  let sheet = BASIC_SPRITES[kind];
+  if (expandedAnimation && kind === 'quartel') sheet = EXPANDED_MELEE;
+  const atlas = sheet ? basicArt.get(sheet.file) : useLeft ? sprites.ally : sprites.enemy;
   let frame = Math.floor(state.elapsed * 7 + unit.id) % 4;
   if (unit.swing) frame = 4 + Number(unit.swing < 0.12);
   if (deathAge !== undefined) frame = 6 + Number(deathAge > 0.18);
   context.save();
   if (deathAge !== undefined) context.globalAlpha = Math.min(1, (1.1 - deathAge) * 2);
   const row = UNITS[unit.kind]?.row ?? (unit.kind === 'heavy' ? 2 : 0);
-  const size = row === 2 ? 66 : 55;
-  context.fillStyle = enemy ? '#723d32aa' : '#3d633fbb';
+  const size = sheet?.size ?? (row === 2 ? 42 : 38);
+  context.fillStyle = 'rgba(25, 20, 14, 0.28)';
   context.beginPath();
-  context.ellipse(unit.x, y - 4, size / 4, 5, 0, 0, Math.PI * 2);
+  context.ellipse(unit.x, y + 1, size * 0.2, 1.8 * spriteHeightScale, 0, 0, Math.PI * 2);
   context.fill();
   if (atlas.complete && atlas.naturalWidth) {
     context.save();
     context.translate(unit.x, y);
     context.scale(unit.direction ?? (enemy ? -1 : 1), spriteHeightScale);
-    context.drawImage(atlas, frame * 240, row * 256, 240, 256, -size / 2, -size, size, size);
+    if (sheet) {
+      const cell = spriteCell(sheet, unit, state.elapsed, useLeft, deathAge);
+      const width = atlas.naturalWidth / sheet.columns;
+      const height = atlas.naturalHeight / 4;
+      context.drawImage(atlas, cell.column * width, cell.row * height, width, height,
+        -size / 2, -size * 0.95, size, size);
+    } else {
+      context.drawImage(atlas, frame * 240, row * 256, 240, 256, -size / 2, -size, size, size);
+    }
     context.restore();
   }
   context.restore();

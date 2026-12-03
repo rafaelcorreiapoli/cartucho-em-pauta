@@ -31,7 +31,7 @@ export const UPGRADES = {
   gabinete: { name: 'Cargo de confiança', description: 'Libera o gabinete e sua tropa de elite', cost: 6, unlock: 'gabinete', art: 'quartel', x: 1669, y: 84, requires: ['saude', 'rede', 'rua'] },
   faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 2, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', x: 510, y: 1159, requires: ['treino'] },
   auditorio: { name: 'Microfone aberto', description: '+30% de dano das tropas de comunicação', cost: 3, unitKind: 'vigia', unitDamage: 0.3, art: 'vigia', x: 552, y: 580, requires: ['preciso'] },
-  volume: { name: 'No último volume', description: '+35% de dano das unidades pesadas', cost: 3, unitKind: 'garagem', unitDamage: 0.35, art: 'garagem', x: 205, y: 1289, requires: ['vanguarda'] },
+  volume: { name: 'Discurso incendiário', description: '+35% de dano das tropas de magia', cost: 3, unitKind: 'garagem', unitDamage: 0.35, art: 'garagem', x: 205, y: 1289, requires: ['vanguarda'] },
   colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 3, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', x: 408, y: -1499, requires: ['organizacao'] },
   receita: { name: 'Receita de cafezinho', description: '+50% de cura do posto de saúde', cost: 4, unitKind: 'saude', unitHeal: 0.5, art: 'vigia', x: 1169, y: -729, requires: ['saude'] },
   viral: { name: 'Foi de corrente', description: '+30% de dano das tropas digitais', cost: 4, unitKind: 'rede', unitDamage: 0.3, art: 'vigia', x: 1432, y: 878, requires: ['rede'] },
@@ -188,7 +188,8 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
     const vertical = state.collisions && target ? target.y - fighter.y : 0;
     const travel = Math.hypot(gap, vertical);
     const range = target || hitBase ? fighter.range : 0;
-    if (travel > range) {
+    fighter.moving = travel > range;
+    if (fighter.moving) {
       fighter.direction = Math.sign(gap);
       const movement = Math.min(fighter.speed * dt, travel - range);
       fighter.x += gap / travel * movement;

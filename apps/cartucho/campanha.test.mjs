@@ -1,3 +1,4 @@
+import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -246,4 +247,21 @@ test('talent connections never cross and stay clear of other nodes and their lab
       assert.ok(Math.hypot(point.x - edge.first.x - t * dx, point.y - edge.first.y - t * dy) > 150);
     }
   }
+});
+
+test('sprite sequences keep both factions and all death frames inside their atlas cells', () => {
+  for (const sprite of [...Object.values(BASIC_SPRITES), EXPANDED_MELEE]) {
+    for (const red of [true, false]) {
+      const row = red ? 0 : 2;
+      assert.equal(spriteCell(sprite, { id: 0, swing: 0 }, 0, red).row, row);
+      assert.deepEqual(spriteCell(sprite, { id: 0, swing: 0.28 }, 0, red), { column: 0, row: row + 1 });
+      const death = spriteCell(sprite, { id: 0, swing: 0 }, 0, red, 1);
+      assert.deepEqual(death, { column: sprite.columns - 1, row: row + 1 });
+      assert.equal(spriteCell(sprite, { id: 0, swing: 0 }, .61, red).column, 0);
+    }
+  }
+  const base = spriteCell(BASIC_SPRITES.quartel, { id: 0, swing: 0 }, .08, true);
+  const expanded = spriteCell(EXPANDED_MELEE, { id: 0, swing: 0 }, .08, true);
+  assert.equal(base.column, 0);
+  assert.equal(expanded.column, 1);
 });
