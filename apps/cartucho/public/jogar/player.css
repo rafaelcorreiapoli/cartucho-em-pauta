@@ -40,3 +40,5 @@
   .player-bar h1 { font-size: 1rem; }
   .player-control { padding-inline: 6px; font-size: .76rem; }
 }
+
+.player--immersive { grid-template-rows: minmax(0, 1fr); }

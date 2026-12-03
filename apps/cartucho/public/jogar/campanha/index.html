@@ -20,6 +20,7 @@
         <div class="stat"><span class="gold-label"><i aria-hidden="true"></i> Ouro</span><strong id="gold"></strong></div>
         <div class="stat"><span class="soul-label"><i aria-hidden="true"></i> Almas</span><strong id="souls"></strong></div>
       </div>
+      <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
       <div class="grid-heading"><h2>Construções</h2><span id="occupancy"></span></div>
       <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
       <p id="instructions">Escolha um prédio e depois um lote livre.</p>
@@ -49,5 +50,27 @@
       </div>
     </section>
   </main>
+  <dialog id="upgrade-tree" aria-labelledby="tree-title" aria-describedby="tree-rules">
+    <div class="tree-content">
+      <header class="tree-header">
+        <div>
+          <h2 id="tree-title">Árvore de melhorias</h2>
+          <p id="tree-rules"></p>
+        </div>
+        <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
+      </header>
+      <div class="tree-board">
+        <div id="tree-branches" class="tree-branches"></div>
+        <section class="tree-detail" aria-label="Detalhes da melhoria">
+          <img id="tree-art" alt="">
+          <h3 id="tree-node-name"></h3>
+          <p id="tree-node-effect"></p>
+          <p id="tree-node-requirement"></p>
+          <button id="tree-buy" type="button"></button>
+        </section>
+      </div>
+      <form class="tree-exit" method="dialog"><button type="submit" autofocus>Voltar à campanha</button></form>
+    </div>
+  </dialog>
 </body>
 </html>

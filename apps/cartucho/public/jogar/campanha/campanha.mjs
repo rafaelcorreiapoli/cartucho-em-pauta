@@ -1,4 +1,4 @@
-import { BASE_X, BUILDINGS, PHASES, UPGRADES, UPGRADE_COST, advance, build, buyUpgrade, startPhase, step } from './defesa.mjs';
+import { BASE_X, BRANCHES, BUILDINGS, PHASES, UPGRADES, advance, build, buyUpgrade, startPhase, step } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 
@@ -9,6 +9,7 @@ const audio = createBattleAudio(byId('sound'));
 const effects = createBattleEffects(context, audio, BASE_X);
 const fieldWidth = canvas.width;
 const fieldHeight = canvas.height;
+let spriteHeightScale = 1;
 
 function resizeCanvas() {
   const { width, height } = canvas.getBoundingClientRect();
@@ -16,6 +17,7 @@ function resizeCanvas() {
   canvas.width = Math.max(1, Math.round(width * density));
   canvas.height = Math.max(1, Math.round(height * density));
   context.setTransform(canvas.width / fieldWidth, 0, 0, canvas.height / fieldHeight, 0, 0);
+  spriteHeightScale = (canvas.width / fieldWidth) / (canvas.height / fieldHeight);
   context.imageSmoothingQuality = 'high';
 }
 new ResizeObserver(resizeCanvas).observe(canvas);
@@ -26,7 +28,6 @@ const labels = Object.fromEntries([
 const saveKey = 'base-aliada-campanha-v1';
 let state = loadCampaign();
 let savedCheckpoint;
-let shownReportSouls;
 let selected = 'quartel';
 let shownStatus;
 let previousTime;
@@ -111,15 +112,9 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   return [kind, button];
 });
 
-function reportAction(title, description, action, disabled = false) {
+function reportAction(title, action) {
   const button = document.createElement('button');
   button.textContent = title;
-  button.disabled = disabled;
-  if (description) {
-    const detail = document.createElement('small');
-    detail.textContent = description;
-    button.append(detail);
-  }
   button.addEventListener('click', () => {
     audio.unlock();
     effects.reset();
@@ -131,10 +126,9 @@ function reportAction(title, description, action, disabled = false) {
 }
 
 function syncReport() {
-  if (shownStatus === state.status && shownReportSouls === state.souls) return;
-  if (shownStatus !== state.status) audio.play(state.status);
+  if (shownStatus === state.status) return;
+  audio.play(state.status);
   shownStatus = state.status;
-  shownReportSouls = state.souls;
   byId('report').hidden = state.status === 'battle';
   byId('report-actions').replaceChildren();
   const title = byId('report-title');
@@ -143,18 +137,15 @@ function syncReport() {
     case 'ready':
       title.textContent = PHASES[state.phase].name;
       body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Ganhe ouro por abate e uma Alma por horda repelida. Concluir a fase rende uma Alma extra.';
-      reportAction('Iniciar defesa', '', () => { state.status = 'battle'; });
+      reportAction('Iniciar defesa', () => { state.status = 'battle'; });
       break;
     case 'intermission':
     case 'defeat': {
       const cleared = state.status === 'intermission';
       title.textContent = cleared ? 'Setor defendido' : 'A base caiu';
-      body.textContent = 'Almas disponíveis: ' + state.souls + '. As melhorias duram até o fim da campanha.';
-      for (const [key, upgrade] of Object.entries(UPGRADES)) {
-        reportAction(upgrade.name, upgrade.description + ' · ' + UPGRADE_COST + ' Almas',
-          () => buyUpgrade(state, key), state.souls < UPGRADE_COST);
-      }
-      reportAction(cleared ? 'Próxima fase' : 'Tentar de novo', '', () => {
+      body.textContent = 'Gaste Almas na árvore para fortalecer a defesa antes de voltar à batalha.';
+      reportAction('Árvore de melhorias', openTree);
+      reportAction(cleared ? 'Próxima fase' : 'Tentar de novo', () => {
         state = advance(state);
         state.status = 'battle';
       });
@@ -163,12 +154,84 @@ function syncReport() {
     case 'victory':
       title.textContent = 'Base defendida';
       body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
-      reportAction('Jogar novamente', '', () => { state = startPhase(); });
+      reportAction('Jogar novamente', () => { state = startPhase(); });
       break;
   }
   if (state.status !== 'ready' && state.status !== 'battle') {
     byId('report-actions').querySelector('button:not(:disabled)').focus();
   }
+}
+
+const tree = byId('upgrade-tree');
+const buyButton = byId('tree-buy');
+let selectedUpgrade = BRANCHES[0].nodes[0].id;
+
+function openTree() {
+  syncTree();
+  tree.showModal();
+}
+
+byId('tree-trigger').addEventListener('click', openTree);
+buyButton.addEventListener('click', () => {
+  if (!buyUpgrade(state, selectedUpgrade)) return;
+  audio.unlock();
+  audio.play('build');
+  sync();
+  syncTree();
+  treeNodes.find(entry => entry.id === selectedUpgrade).node.focus();
+});
+
+const treeNodes = BRANCHES.flatMap(branch => {
+  const section = document.createElement('section');
+  section.className = 'tree-branch';
+  const heading = document.createElement('h3');
+  heading.textContent = branch.name;
+  const list = document.createElement('ol');
+  section.append(heading, list);
+  byId('tree-branches').append(section);
+  return branch.nodes.map(({ id }) => {
+    const upgrade = UPGRADES[id];
+    const item = document.createElement('li');
+    const node = document.createElement('button');
+    const caption = document.createElement('span');
+    const badge = document.createElement('small');
+    caption.textContent = upgrade.name;
+    node.type = 'button';
+    node.append(buildingArt(branch.art), caption, badge);
+    node.addEventListener('click', () => {
+      selectedUpgrade = id;
+      syncTree();
+    });
+    item.append(node);
+    list.append(item);
+    return { id, art: branch.art, upgrade, item, node, badge };
+  });
+});
+
+function syncTree() {
+  const available = ['ready', 'intermission', 'defeat'].includes(state.status);
+  byId('tree-rules').textContent = available
+    ? 'Gaste Almas para melhorar sua defesa entre batalhas.'
+    : 'As compras ficam disponíveis entre batalhas.';
+  byId('tree-souls').textContent = state.souls + ' Almas';
+  for (const { id, upgrade, item, node, badge } of treeNodes) {
+    const purchased = state.upgrades.includes(id);
+    const locked = upgrade.requires && !state.upgrades.includes(upgrade.requires);
+    item.dataset.status = purchased ? 'purchased' : locked ? 'locked' : 'available';
+    node.setAttribute('aria-pressed', String(id === selectedUpgrade));
+    badge.textContent = purchased ? 'Adquirida' : locked ? 'Bloqueada' : upgrade.cost + ' Almas';
+  }
+  const { upgrade, art, item } = treeNodes.find(entry => entry.id === selectedUpgrade);
+  const purchased = item.dataset.status === 'purchased';
+  const locked = item.dataset.status === 'locked';
+  byId('tree-art').src = './arte/' + art + '.webp';
+  byId('tree-node-name').textContent = upgrade.name;
+  byId('tree-node-effect').textContent = upgrade.description;
+  byId('tree-node-requirement').textContent = locked
+    ? 'Requer ' + UPGRADES[upgrade.requires].name
+    : !purchased && state.souls < upgrade.cost ? 'Almas insuficientes' : '';
+  buyButton.disabled = !available || purchased || locked || state.souls < upgrade.cost;
+  buyButton.textContent = purchased ? 'Melhoria adquirida' : 'Comprar por ' + upgrade.cost + ' Almas';
 }
 
 function sync() {
@@ -230,7 +293,7 @@ function sync() {
     }
     button.disabled = !playing || Boolean(kind) || gold < BUILDINGS[selected].cost;
     if (kind) {
-      const interval = BUILDINGS[kind].interval * 0.8 ** state.upgrades.filter(upgrade => upgrade === 'logistica').length;
+      const interval = BUILDINGS[kind].interval * state.bonuses.interval;
       const progress = 1 - Math.min(1, Math.max(0, state.plots[slot].timer / interval));
       button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
     }
@@ -256,7 +319,7 @@ function drawUnit(unit, enemy, y, deathAge) {
   if (atlas.complete && atlas.naturalWidth) {
     context.save();
     context.translate(unit.x, y);
-    context.scale(unit.direction ?? (enemy ? -1 : 1), 1);
+    context.scale(unit.direction ?? (enemy ? -1 : 1), spriteHeightScale);
     context.drawImage(atlas, frame * 240, row * 256, 240, 256, -size / 2, -size, size, size);
     context.restore();
   }
@@ -287,7 +350,7 @@ function frame(now) {
   previousTime = now;
   if (accumulator >= 0.05) {
     do {
-      step(state, 0.05, effects.emit);
+      if (!tree.open) step(state, 0.05, effects.emit);
       accumulator -= 0.05;
     } while (accumulator >= 0.05);
     sync();

@@ -27,6 +27,7 @@ test('a breach ends the phase without granting an upgrade', () => {
 
 test('all waves must be repelled and upgrades carry over between phases', () => {
   let phase = startPhase();
+  const plan = [['treino', 'logistica'], ['reserva'], ['convocacao'], ['vanguarda'], ['elite']];
   for (let index = 0; index < PHASES.length; index++) {
     assert.equal(phase.phase, index);
     phase.status = 'battle';
@@ -42,12 +43,14 @@ test('all waves must be repelled and upgrades carry over between phases', () => 
     assert.ok(phase.hp > 0);
     if (index < PHASES.length - 1) {
       assert.equal(phase.status, 'intermission');
-      assert.equal(phase.souls, 4);
-      assert.equal(buyUpgrade(phase, 'treino'), true);
-      assert.equal(buyUpgrade(phase, 'treino'), false);
+      for (const upgrade of plan[index]) {
+        assert.equal(buyUpgrade(phase, upgrade), true);
+        assert.equal(buyUpgrade(phase, upgrade), false);
+      }
+      const remaining = phase.souls;
       phase = advance(phase);
-      assert.equal(phase.souls, 0);
-      assert.equal(phase.upgrades.length, index + 1);
+      assert.equal(phase.souls, remaining);
+      assert.equal(phase.upgrades.length, index + 2);
       assert.equal(phase.plots.filter(Boolean).length, 1);
     }
   }
@@ -70,4 +73,20 @@ test('only enemy defeats earn gold and the death event reports the credited amou
   assert.ok(deaths.every(death => death.enemy ? death.gold > 0 : death.gold === 0));
   assert.equal(new Set(deaths.map(death => death.target.id)).size, deaths.length);
   assert.equal(phase.gold, deaths.reduce((sum, death) => sum + death.gold, 0));
+});
+
+test('the skill tree requires the previous node, enough souls, and a break in battle', () => {
+  const phase = startPhase(0, [], 10);
+  assert.equal(buyUpgrade(phase, 'cidadela'), false);
+  assert.equal(buyUpgrade(phase, 'muralha'), true);
+  assert.equal(phase.souls, 8);
+  assert.equal(phase.hp, 200);
+  phase.status = 'battle';
+  assert.equal(buyUpgrade(phase, 'bastiao'), false);
+  phase.status = 'defeat';
+  assert.equal(buyUpgrade(phase, 'bastiao'), true);
+  assert.equal(buyUpgrade(phase, 'cidadela'), true);
+  assert.equal(buyUpgrade(phase, 'cidadela'), false);
+  assert.equal(phase.souls, 0);
+  assert.equal(advance(phase).hp, 440);
 });

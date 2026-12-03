@@ -4,11 +4,45 @@ export const BUILDINGS = {
   garagem: { name: 'Garagem', role: 'Blindados', cost: 115, interval: 7 },
 };
 
-export const UPGRADES = {
-  muralha: { name: 'Muralha reforçada', description: '+80 de vida da base' },
-  treino: { name: 'Tropas veteranas', description: '+30% de dano das tropas' },
-  logistica: { name: 'Mobilização', description: 'Recrutamento 20% mais rápido' },
-};
+export const BRANCHES = [
+  {
+    name: 'Fortificação', art: 'quartel', nodes: [
+      { id: 'muralha', name: 'Muralha reforçada', description: '+80 de vida da base', cost: 2, health: 80 },
+      { id: 'bastiao', name: 'Bastião', description: '+100 de vida da base', cost: 3, health: 100 },
+      { id: 'cidadela', name: 'Cidadela', description: '+140 de vida da base', cost: 5, health: 140 },
+    ],
+  },
+  {
+    name: 'Tropas', art: 'vigia', nodes: [
+      { id: 'treino', name: 'Tropas veteranas', description: '+30% de dano das tropas', cost: 2, damage: 0.3 },
+      { id: 'vanguarda', name: 'Vanguarda', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3 },
+      { id: 'elite', name: 'Guarda de elite', description: '+45% de dano das tropas', cost: 5, damage: 0.45 },
+    ],
+  },
+  {
+    name: 'Mobilização', art: 'garagem', nodes: [
+      { id: 'logistica', name: 'Recrutamento rápido', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8 },
+      { id: 'reserva', name: 'Reserva de guerra', description: '+30 de ouro no início da fase', cost: 3, gold: 30 },
+      { id: 'convocacao', name: 'Convocação geral', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75 },
+    ],
+  },
+];
+
+export const UPGRADES = Object.fromEntries(BRANCHES.flatMap(({ nodes }) =>
+  nodes.map((node, index) => [node.id, { ...node, requires: nodes[index - 1]?.id }])));
+
+function campaignBonuses(upgrades) {
+  const bonuses = { health: 120, damage: 1, troopHealth: 1, interval: 1, gold: 75 };
+  for (const key of upgrades) {
+    const upgrade = UPGRADES[key];
+    bonuses.health += upgrade.health ?? 0;
+    bonuses.damage += upgrade.damage ?? 0;
+    bonuses.troopHealth += upgrade.troopHealth ?? 0;
+    bonuses.interval *= upgrade.interval ?? 1;
+    bonuses.gold += upgrade.gold ?? 0;
+  }
+  return bonuses;
+}
 
 export const PHASES = [
   { name: 'Primeiro contato', waves: [[8, 0], [13, 0], [17, 2]] },
@@ -29,13 +63,11 @@ const HEAVY = { hp: 66, damage: 17, range: 24, speed: 39 };
 export const BASE_X = 86;
 export const FIELD_WIDTH = 960;
 
-export const UPGRADE_COST = 4;
-
 export function startPhase(phase = 0, upgrades = [], souls = 0) {
-  const maxHp = 120 + 80 * upgrades.filter(upgrade => upgrade === 'muralha').length;
+  const bonuses = campaignBonuses(upgrades);
   return {
-    phase, upgrades, souls, status: 'ready',
-    hp: maxHp, maxHp, gold: 75,
+    phase, upgrades: [...upgrades], souls, bonuses, status: 'ready',
+    hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold,
     plots: Array.from({ length: 12 }, (_, i) => i === 0 ? { kind: 'quartel', timer: 0 } : null),
     wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
     allies: [], enemies: [], elapsed: 0, nextId: 0,
@@ -51,11 +83,20 @@ export function build(state, slot, kind) {
   return true;
 }
 
-export function buyUpgrade(state, upgrade) {
-  if (!['intermission', 'defeat'].includes(state.status) ||
-      !Object.hasOwn(UPGRADES, upgrade) || state.souls < UPGRADE_COST) return false;
-  state.souls -= UPGRADE_COST;
-  state.upgrades.push(upgrade);
+export function buyUpgrade(state, key) {
+  if (!['ready', 'intermission', 'defeat'].includes(state.status) || !Object.hasOwn(UPGRADES, key)) return false;
+  const upgrade = UPGRADES[key];
+  if (state.upgrades.includes(key) || (upgrade.requires && !state.upgrades.includes(upgrade.requires)) ||
+      state.souls < upgrade.cost) return false;
+  state.souls -= upgrade.cost;
+  state.upgrades.push(key);
+  const bonuses = campaignBonuses(state.upgrades);
+  if (state.status === 'ready') {
+    state.hp += bonuses.health - state.maxHp;
+    state.maxHp = bonuses.health;
+    state.gold += bonuses.gold - state.bonuses.gold;
+  }
+  state.bonuses = bonuses;
   return true;
 }
 
@@ -136,15 +177,15 @@ export function step(state, dt, emit) {
   state.elapsed += dt;
   updateWave(state, dt);
   if (state.status !== 'battle') return;
-  const bonus = 1 + 0.3 * state.upgrades.filter(upgrade => upgrade === 'treino').length;
-  const intervalFactor = 0.8 ** state.upgrades.filter(upgrade => upgrade === 'logistica').length;
+  const { bonuses } = state;
   for (const plot of state.plots) {
     if (!plot) continue;
     plot.timer -= dt;
     if (plot.timer > 0 || state.allies.length >= 100) continue;
-    plot.timer = BUILDINGS[plot.kind].interval * intervalFactor;
+    plot.timer = BUILDINGS[plot.kind].interval * bonuses.interval;
     const ally = unit(state, ALLIES[plot.kind], plot.kind, BASE_X + 18);
-    ally.damage *= bonus;
+    ally.damage *= bonuses.damage;
+    ally.hp *= bonuses.troopHealth;
     state.allies.push(ally);
   }
   fight(state, state.allies, state.enemies, 674, 1, dt, emit);
