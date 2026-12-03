@@ -101,10 +101,11 @@ function buildingArt(kind) {
 
 const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   const button = document.createElement('button');
-  button.title = building.role;
+  button.title = building.role + ' · ' + building.cost + ' de ouro';
+  button.setAttribute('aria-label', building.name + ', ' + building.cost + ' de ouro');
   button.append(buildingArt(kind), building.name);
   const price = document.createElement('small');
-  price.textContent = building.cost + ' de ouro';
+  price.textContent = building.cost;
   button.append(price);
   button.addEventListener('click', () => {
     selected = kind;
@@ -244,6 +245,8 @@ function sync() {
   labels.health.textContent = state.hp + ' / ' + state.maxHp;
   labels['health-bar'].max = state.maxHp;
   labels['health-bar'].value = state.hp;
+  labels['health-bar'].parentElement.dataset.condition = state.hp / state.maxHp < 0.3 ? 'danger'
+    : state.hp / state.maxHp < 0.6 ? 'warning' : 'healthy';
   labels.gold.textContent = gold;
   labels.souls.textContent = state.souls;
   labels.phase.textContent = 'Fase ' + (state.phase + 1) + ' / ' + PHASES.length;
@@ -277,6 +280,8 @@ function sync() {
   for (const [kind, button] of choices) {
     button.disabled = !playing;
     button.setAttribute('aria-pressed', String(kind === selected));
+    button.classList.toggle('is-affordable', gold >= BUILDINGS[kind].cost);
+    button.classList.toggle('is-unaffordable', gold < BUILDINGS[kind].cost);
   }
   for (const [slot, button] of plots.entries()) {
     const plot = state.plots[slot];
@@ -315,6 +320,7 @@ function sync() {
     button.disabled = !playing || !affordable;
     button.querySelector('.plot-level').textContent = 'Nv. ' + plot.level;
     button.querySelector('.plot-production').textContent = '+' + plot.level;
+    button.querySelector('.plot-production').title = plot.level + ' soldados por ciclo';
     const badge = button.querySelector('.plot-price');
     badge.classList.toggle('max', cost === null);
     badge.textContent = cost === null ? 'Máx.' : cost;
@@ -322,6 +328,8 @@ function sync() {
     button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + building.name + ', nível ' + plot.level +
       ', ' + plot.level + ' por ciclo. ' + detail);
     const interval = building.interval * state.bonuses.interval;
+    button.title = building.name + ' · ' + plot.level + ' soldados a cada ' +
+      interval.toFixed(1).replace('.', ',') + ' s · ' + detail;
     const progress = 1 - Math.min(1, Math.max(0, plot.timer / interval));
     button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
   }
