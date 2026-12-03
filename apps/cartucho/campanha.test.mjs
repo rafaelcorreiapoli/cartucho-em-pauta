@@ -508,3 +508,21 @@ test('a titan advances toward the base when the only allied troop is behind it',
   assert.equal(titan.direction, -1);
   assert.equal(titan.pendingAttack, undefined);
 });
+
+test('the parish projectile reports its impact radius and damages only enemies inside it', () => {
+  const phase = startPhase(0, [], 0, 'esquerda', false);
+  phase.status = 'battle';
+  phase.plots = [];
+  const pastor = { ...UNITS.garagem, kind: 'garagem', id: 1, x: 100, y: 250, maxHp: 30, cooldown: 0, swing: 0 };
+  phase.allies = [pastor];
+  const targets = [250, 250 + pastor.radius, 251 + pastor.radius].map((y, index) => ({
+    kind: 'raider', id: index + 2, x: 200, y, hp: 30, damage: 0, range: 1, speed: 0, cooldown: 100, swing: 0,
+  }));
+  phase.enemies = targets;
+  const events = [];
+  for (let tick = 0; tick < 12; tick++) step(phase, .05, event => events.push(event));
+  assert.deepEqual(targets.map(target => target.hp), [15, 15, 30]);
+  assert.deepEqual(events.filter(event => event.type === 'holy-impact'), [
+    { type: 'holy-impact', x: 200, y: 250, radius: pastor.radius },
+  ]);
+});

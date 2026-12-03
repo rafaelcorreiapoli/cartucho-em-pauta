@@ -194,9 +194,12 @@ function applyHit(state, attack, emit) {
   const { fighter, target, direction, damage, shot } = attack;
   if (!target || target.hp <= 0) return;
   if (fighter.boss) emit?.({ type: 'titan-impact', x: target.x, y: target.y, radius: fighter.radius });
+  const holyBlast = fighter.kind === 'garagem';
+  const radius = fighter.radius ?? (holyBlast ? UNITS.garagem.radius : 0);
+  if (holyBlast) emit?.({ type: 'holy-impact', x: target.x, y: target.y, radius });
   const opponents = direction === 1 ? state.enemies : state.allies;
-  const targets = fighter.radius ? opponents.filter(opponent =>
-    opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions ? opponent.y - target.y : 0) <= fighter.radius) : [target];
+  const targets = radius ? opponents.filter(opponent =>
+    opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions || holyBlast ? opponent.y - target.y : 0) <= radius) : [target];
   for (const victim of targets) {
     victim.hp -= damage;
     if (fighter.slow) { victim.slowRemaining = 1.4; victim.slowFactor = fighter.slow; }

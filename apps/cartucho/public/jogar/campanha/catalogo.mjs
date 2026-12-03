@@ -29,7 +29,7 @@ export const FACTIONS = {
 export const BUILDINGS = {
   quartel: { name: 'Diretório Acadêmico', role: 'Infantaria barata', cost: 45, interval: 10, art: 'construcoes/diretorio' },
   vigia: { name: 'Casa de Cultura Indígena', role: 'Flechas precisas de longo alcance', cost: 75, interval: 13, art: 'construcoes/casa-indigena', requires: 'auditorio' },
-  garagem: { name: 'Paróquia Popular', role: 'Magia e cura de aliados', cost: 110, interval: 18, art: 'construcoes/paroquia', requires: 'volume' },
+  garagem: { name: 'Paróquia Popular', role: 'Magia em área e cura de aliados', cost: 110, interval: 18, art: 'construcoes/paroquia', requires: 'volume' },
   escudo: { name: 'Sede do Sindicato', role: 'Linha de frente resistente', cost: 90, interval: 17, art: 'construcoes/sindicato', requires: 'organizacao' },
   movimento: { name: 'Acampamento do MST', role: 'Golpe em área na linha de frente', cost: 105, interval: 17, art: 'construcoes/acampamento', requires: 'rua' },
   rede: { name: 'Ocupação Urbana', role: 'Pedras em área a média distância', cost: 120, interval: 20, art: 'construcoes/ocupacao', requires: 'rede' },
@@ -39,7 +39,7 @@ export const BUILDINGS = {
 export const UNITS = {
   quartel: { hp: 36, damage: 10, range: 22, speed: 52, row: 0, attackInterval: 1, lineage: 'melee' },
   vigia: { hp: 22, damage: 16, range: 160, speed: 45, row: 1, attackInterval: 1.25, lineage: 'ranged' },
-  garagem: { hp: 30, damage: 15, heal: 7, range: 120, speed: 40, row: 2, attackInterval: 1.8, lineage: 'magic' },
+  garagem: { hp: 30, damage: 15, radius: 28, heal: 7, range: 120, speed: 40, row: 2, attackInterval: 1.8, lineage: 'magic' },
   escudo: { hp: 135, damage: 8, range: 24, speed: 32, row: 0, attackInterval: 1.4, lineage: 'melee' },
   movimento: { hp: 56, damage: 17, radius: 25, charge: 1.4, range: 24, speed: 46, row: 0, attackInterval: 1.6, lineage: 'melee' },
   rede: { hp: 27, damage: 15, range: 115, radius: 42, speed: 44, row: 1, attackInterval: 1.7, lineage: 'ranged' },
