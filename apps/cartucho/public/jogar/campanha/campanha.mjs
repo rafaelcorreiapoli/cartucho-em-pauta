@@ -231,29 +231,25 @@ function syncReport() {
 const menu = byId('battle-menu');
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
 const tree = byId('upgrade-tree');
-const buyButton = byId('tree-buy');
-const treeSelect = byId('tree-select');
-let selectedUpgrade = Object.keys(UPGRADES)[0];
-const graph = createUpgradeGraph(byId('upgrade-graph'), key => {
-  selectedUpgrade = key;
+const tooltip = byId('tree-tooltip');
+let inspectedNode;
+let tooltipPoint;
+const graph = createUpgradeGraph(byId('upgrade-graph'), {
+  inspect(key, x, y) {
+    inspectedNode = key;
+    tooltipPoint = { x, y };
+    syncTooltip();
+  },
+  purchase: purchaseUpgrade,
+});
+
+function purchaseUpgrade(key) {
+  if (!buyUpgrade(state, key)) return;
+  audio.unlock();
+  audio.play('build');
+  sync();
   syncTree();
-});
-
-for (const [id, upgrade] of Object.entries(UPGRADES)) {
-  const option = document.createElement('option');
-  option.value = id;
-  option.textContent = upgrade.name;
-  treeSelect.append(option);
 }
-
-treeSelect.addEventListener('change', () => {
-  selectedUpgrade = treeSelect.value;
-  syncTree(true);
-});
-
-byId('graph-in').addEventListener('click', () => graph.zoomBy(1.25));
-byId('graph-out').addEventListener('click', () => graph.zoomBy(0.8));
-byId('graph-fit').addEventListener('click', () => graph.fit());
 
 function openTree() {
   tree.showModal();
@@ -264,24 +260,31 @@ byId('tree-trigger').addEventListener('click', () => {
   menu.close();
   openTree();
 });
-buyButton.addEventListener('click', () => {
-  if (!buyUpgrade(state, selectedUpgrade)) return;
-  audio.unlock();
-  audio.play('build');
-  sync();
-  syncTree();
-  treeSelect.focus();
+tree.addEventListener('close', () => {
+  inspectedNode = null;
+  syncTooltip();
 });
 
-function syncTree(center = false) {
-  const available = state.status !== 'battle';
-  const upgrade = UPGRADES[selectedUpgrade];
-  const purchased = state.upgrades.includes(selectedUpgrade);
-  const missing = new Set(missingPrerequisites(state, selectedUpgrade));
-  byId('tree-rules').textContent = 'Arraste para mover. Use a roda do mouse para aproximar ou afastar.';
-  byId('tree-souls').textContent = state.souls + ' Almas';
-  treeSelect.value = selectedUpgrade;
-  byId('tree-art').src = './arte/' + upgrade.art + '.webp';
+for (const [key, upgrade] of Object.entries(UPGRADES)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = upgrade.name;
+  button.setAttribute('aria-describedby', 'tree-tooltip');
+  button.addEventListener('focus', () => graph.focusNode(key));
+  button.addEventListener('click', () => purchaseUpgrade(key));
+  button.addEventListener('blur', () => {
+    inspectedNode = null;
+    syncTooltip();
+  });
+  byId('tree-keyboard-nodes').append(button);
+}
+
+function syncTooltip() {
+  tooltip.hidden = !inspectedNode || !tree.open;
+  if (tooltip.hidden) return;
+  const upgrade = UPGRADES[inspectedNode];
+  const purchased = state.upgrades.includes(inspectedNode);
+  const missing = new Set(missingPrerequisites(state, inspectedNode));
   byId('tree-node-name').textContent = upgrade.name;
   byId('tree-node-effect').textContent = upgrade.description;
   const requirements = upgrade.requires.map(id => {
@@ -291,13 +294,26 @@ function syncTree(center = false) {
     return item;
   });
   byId('tree-node-requirement').replaceChildren(...requirements);
-  let statusText = '';
-  if (!available) statusText = 'Compras disponíveis entre batalhas.';
-  else if (!purchased && state.souls < upgrade.cost) statusText = 'Almas insuficientes.';
-  byId('tree-node-status').textContent = statusText;
-  buyButton.disabled = !available || purchased || missing.size > 0 || state.souls < upgrade.cost;
-  buyButton.textContent = purchased ? 'Melhoria adquirida' : 'Comprar por ' + upgrade.cost + ' Almas';
-  graph.update(state, selectedUpgrade, center);
+  let status = 'Clique para comprar · ' + upgrade.cost + ' Almas';
+  if (purchased) status = 'Melhoria adquirida';
+  else if (state.status === 'battle') status = 'Compras disponíveis entre batalhas · ' + upgrade.cost + ' Almas';
+  else if (missing.size) status = 'Requer todas as melhorias acima · ' + upgrade.cost + ' Almas';
+  else if (state.souls < upgrade.cost) status = 'Almas insuficientes · Custo ' + upgrade.cost;
+  byId('tree-node-status').textContent = status;
+  const { width, height } = tooltip.getBoundingClientRect();
+  let left = tooltipPoint.x + 20;
+  let top = tooltipPoint.y + 20;
+  if (left + width > innerWidth - 12) left = tooltipPoint.x - width - 20;
+  if (top + height > innerHeight - 12) top = tooltipPoint.y - height - 20;
+  tooltip.style.left = Math.max(12, left) + 'px';
+  tooltip.style.top = Math.max(12, top) + 'px';
+}
+
+function syncTree() {
+  byId('tree-rules').textContent = 'Arraste para explorar. Passe o mouse para ver detalhes. Clique para comprar.';
+  byId('tree-souls').textContent = state.souls + ' Almas';
+  graph.update(state);
+  syncTooltip();
 }
 
 function sync() {

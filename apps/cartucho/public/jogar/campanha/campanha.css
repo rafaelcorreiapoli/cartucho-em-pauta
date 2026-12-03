@@ -196,18 +196,21 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
   color: #f0ead6;
 }
 #upgrade-tree::backdrop { background: #121b13; }
-.tree-content {
-  display: grid;
-  align-content: space-between;
-  gap: clamp(1rem, 4vh, 3rem);
-  min-height: 100%;
-  max-width: 1330px;
-  margin-inline: auto;
-  padding: clamp(1rem, 5vh, 3rem) clamp(1rem, 5vw, 4rem);
+.tree-content { position: relative; width: 100%; height: 100%; }
+.tree-header {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  inset-inline: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  pointer-events: none;
 }
-.tree-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.tree-header h2 { font: 700 clamp(1.65rem, 4vw, 3.25rem)/1.1 Georgia, serif; }
-.tree-header p { margin-top: .4rem; color: var(--muted); }
+.tree-header h2 { font: 700 1.4rem/1.15 Georgia, serif; }
+.tree-header p { margin-top: .25rem; color: var(--muted); font-size: .8rem; }
+.tree-header > div { padding: .6rem .85rem; background: #18271de6; border-left: 2px solid #b9a16a; }
 .tree-balance {
   padding: .62rem 1rem;
   background: #203d36;
@@ -216,59 +219,34 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
   color: #b9eee1;
   white-space: nowrap;
 }
-.tree-board {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 270px);
-  gap: clamp(.75rem, 4vw, 3rem);
-}
-.graph-panel {
-  position: relative;
-  min-width: 0;
-  height: clamp(330px, 65vh, 850px);
-  overflow: hidden;
-  border: 1px solid #667459;
-  background-color: #1b291f;
-  background-image: radial-gradient(#849b7855 1px, transparent 1px);
-  background-size: 20px 20px;
-}
 #upgrade-graph { cursor: grab; touch-action: none; }
 #upgrade-graph.is-dragging { cursor: grabbing; }
 #upgrade-graph:focus-visible { outline: 2px solid #f1ce7d; outline-offset: -3px; }
-.graph-controls { position: absolute; right: .75rem; bottom: .75rem; display: flex; gap: .3rem; }
-.graph-controls button { min-width: 2.4rem; background: #273c2e; }
-.graph-select { display: grid; gap: .24rem; font-size: .75rem; color: var(--muted); }
-.graph-select select {
-  width: 100%;
-  min-width: 0;
-  background: #17291d;
-  border: 1px solid #677c62;
-  color: #fff0ca;
-  font: inherit;
-  padding: .45rem;
+#tree-tooltip {
+  position: fixed;
+  z-index: 4;
+  width: min(310px, calc(100vw - 24px));
+  padding: 1rem;
+  pointer-events: none;
+  border: 1px solid #a89d75;
+  border-top: 3px solid #cbb878;
+  background: #20362bf5;
+  color: #f0ead6;
+  box-shadow: 0 6px 20px #0b130c80;
 }
-.tree-detail {
-  display: grid;
-  gap: .6rem;
-  align-content: start;
-  padding: clamp(.8rem, 2vw, 1.4rem);
-  border: 1px solid #778760;
-  border-top: 3px solid #b6a072;
-  background: #222e24;
-}
-.tree-detail img { width: 92px; height: 82px; object-fit: contain; }
-.tree-detail h3, .tree-detail p { margin: 0; }
-#tree-node-requirement { margin: 0; padding-left: 1rem; color: #e4bf8e; font-size: .82rem; }
-#tree-node-requirement:empty, #tree-node-status:empty { display: none; }
+#tree-tooltip[hidden] { display: none; }
+#tree-tooltip h3 { margin: 0 0 .65rem; color: #f3d68d; font-size: 1rem; }
+#tree-tooltip p { font-size: .9rem; }
+#tree-node-effect { padding-block: .6rem; border-top: 1px solid #617357; }
+#tree-node-requirement { margin: .45rem 0; padding-left: 1rem; color: #e4bf8e; font-size: .8rem; }
+#tree-node-requirement:empty { display: none; }
 #tree-node-requirement .is-met { color: #a3e1db; }
-#tree-node-status { color: #e4bf8e; font-size: .82rem; }
-#tree-buy { margin-top: .45rem; border-color: #77a58c; background: #28453b; }
-.tree-exit { text-align: center; }
-.tree-exit button { min-width: 12rem; border-color: #9e8f61; }
+#tree-node-status { margin-top: .55rem; padding: .45rem; background: #12281d; color: #d5e8bc; }
+.tree-exit { position: absolute; z-index: 2; bottom: 1.25rem; left: 50%; transform: translateX(-50%); margin: 0; }
+.tree-exit button { min-width: 12rem; border-color: #9e8f61; background: #2b3e2e; }
 @media (max-width: 660px) {
   .operation { height: auto; min-height: 100%; }
   .field { min-height: 320px; }
-  .tree-board { grid-template-columns: 1fr; }
 }
 
 .visually-hidden {
