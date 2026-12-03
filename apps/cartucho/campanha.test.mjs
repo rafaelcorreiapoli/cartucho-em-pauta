@@ -495,3 +495,16 @@ test('smaller troops yield to titans on either side without displacing the titan
     assert.equal(titan.x - soldier.x, troopRadius(titan) + troopRadius(soldier));
   }
 });
+
+test('a titan advances toward the base when the only allied troop is behind it', () => {
+  const state = startPhase();
+  state.status = 'battle';
+  state.plots = [];
+  const titan = { ...BOSSES.marcal, kind: 'marcal', id: 2, x: 500, y: 250, cooldown: 0, swing: 0 };
+  state.enemies = [titan];
+  state.allies = [{ ...UNITS.quartel, kind: 'quartel', id: 1, x: 570, y: 250, cooldown: 10, swing: 0 }];
+  step(state, .05);
+  assert.ok(titan.x < 500);
+  assert.equal(titan.direction, -1);
+  assert.equal(titan.pendingAttack, undefined);
+});

@@ -248,6 +248,7 @@ function updateProjectiles(state, dt, emit) {
 function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) {
   for (const fighter of units) {
     if (fighter.hp <= 0) continue;
+    if (fighter.boss) fighter.direction = direction;
     fighter.cooldown -= dt;
     fighter.slowRemaining = Math.max(0, (fighter.slowRemaining ?? 0) - dt);
     fighter.swing = Math.max(0, fighter.swing - dt);
@@ -278,6 +279,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
     let target;
     let distance = Infinity;
     for (const opponent of opponents) {
+      if (fighter.boss && (opponent.x - fighter.x) * direction < 0) continue;
       const gap = state.collisions ? Math.hypot(opponent.x - fighter.x, opponent.y - fighter.y) : Math.abs(opponent.x - fighter.x);
       if (opponent.hp <= 0 || gap >= distance) continue;
       target = opponent;
@@ -291,14 +293,14 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
     const range = target || hitBase ? fighter.range + Math.max(0, (target?.bodyRadius ?? 9) - 9) + Math.max(0, (fighter.bodyRadius ?? 9) - 9) : 0;
     fighter.moving = travel > range;
     if (fighter.moving) {
-      fighter.direction = Math.sign(gap);
+      if (!fighter.boss) fighter.direction = Math.sign(gap);
       const movement = Math.min(fighter.speed * (fighter.slowRemaining > 0 ? fighter.slowFactor : 1) * dt, travel - range);
       fighter.x += gap / travel * movement;
       fighter.y += vertical / travel * movement;
     } else if (fighter.cooldown <= 0 && (target || hitBase)) {
       fighter.cooldown = fighter.attackInterval ?? 0.9;
       fighter.swing = fighter.attackDuration ?? ATTACK_DURATION;
-      fighter.direction = Math.sign(gap) || direction;
+      if (!fighter.boss) fighter.direction = Math.sign(gap) || direction;
       fighter.pendingAttack = { target, remaining: (fighter.attackDuration ?? ATTACK_DURATION) / 2 };
     }
   }
