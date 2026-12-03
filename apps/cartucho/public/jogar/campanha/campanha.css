@@ -331,9 +331,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
 .tree-requirements { margin: .45rem 0 0; padding-inline-start: 1rem; }
 .tree-requirements a { color: #f0d3a5; text-underline-offset: .15em; }
 .tree-requirements a.is-met { color: #a3e1db; }
-.tree-card-footer { display: grid; gap: .4rem; margin-top: .6rem; }
-.tree-card-status { color: #d5dfc7; }
-.tree-buy[aria-disabled="true"] { color: #ced4c4; background: #26332a; border-color: #657361; cursor: default; }
+.tree-card-status { margin-top: .6rem; color: #d5dfc7; }
 .tree-exit { justify-content: center; margin: 0; border-top: 1px solid #52604a; }
 .tree-exit button { border-color: #9e8f61; background: #2b3e2e; }
 @media (max-width: 660px) {
