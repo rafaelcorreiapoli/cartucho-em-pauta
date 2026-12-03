@@ -709,3 +709,33 @@ img { -webkit-user-drag: none; }
 
 .production-meter progress::-webkit-progress-value { background: #aa853f; }
 .production-meter progress::-moz-progress-bar { background: #aa853f; }
+
+.grid-heading { flex-wrap: wrap; }
+.synergy-preview { order: 1; flex: 0 0 100%; min-height: 1em; }
+.synergy-preview { color: #e8d58b; font-size: .8rem; font-weight: 700; }
+.plots .plot.gains-recruits,
+.plots .plot.is-preview-slot {
+  border-color: #f2d57d;
+  box-shadow: inset 0 0 0 2px #e0bb59;
+}
+
+.plots .plot.loses-recruits {
+  border-color: #ff9d86;
+  box-shadow: inset 0 0 0 2px #d77d65;
+}
+.plot[data-recruit-delta]:not([data-recruit-delta=""])::after {
+  content: attr(data-recruit-delta);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: .23rem .4rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: #24271b;
+  color: #fff1ad;
+  font-size: .85rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+.plot.loses-recruits::after { color: #ffb49e; }
