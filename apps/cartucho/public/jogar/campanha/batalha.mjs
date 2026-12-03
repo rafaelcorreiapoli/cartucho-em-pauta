@@ -216,7 +216,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         const age = time - created;
         if (!gold || age >= 1.1) continue;
         const verticalScale = anchors.verticalScale();
-        const y = unitY(target) - (34 + (reducedMotion ? 0 : age * 12)) * verticalScale;
+        const y = unitY(target) - ((target.boss ? 165 : 34) + (reducedMotion ? 0 : age * 12)) * verticalScale;
         const size = rewardSize(gold);
         const radius = size * 0.3;
         context.save();

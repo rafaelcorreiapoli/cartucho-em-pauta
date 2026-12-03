@@ -595,7 +595,7 @@ img { -webkit-user-drag: none; }
   font: 400 1.55rem 'Lilita One', sans-serif;
   text-shadow: 0 2px #263b22;
 }
-.title-actions button:first-child { background: linear-gradient(#e1bb61, #a27936); border-color: #f5d98e; color: #fff5d5; text-shadow: 0 2px #654723; }
+.title-actions button.is-primary { background: linear-gradient(#e1bb61, #a27936); border-color: #f5d98e; color: #fff5d5; text-shadow: 0 2px #654723; }
 .title-actions button:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .title-actions button:active { transform: translateY(3px); box-shadow: 0 2px #1e3521; }
 
@@ -630,3 +630,13 @@ img { -webkit-user-drag: none; }
   .battle-menu-content h2 { font-size: 1.8rem; margin: 0; }
   .battle-menu-content button { min-height: 38px; padding: .35rem; font-size: 1rem; }
 }
+
+#boss-hud { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(350px, 65%); z-index: 2; text-align: center; pointer-events: none; }
+#boss-hud[hidden] { display: none; }
+#boss-name { font: 1.35rem 'Lilita One', sans-serif; color: #ffe6b6; -webkit-text-stroke: 1px #361d17; paint-order: stroke fill; text-shadow: 0 2px #21170e; }
+#boss-hud div { position: relative; height: 17px; margin-top: 4px; }
+#boss-health { appearance: none; width: 100%; height: 17px; border: 2px solid #a17c47; border-radius: 4px; overflow: hidden; background: #301b16; }
+#boss-health::-webkit-progress-bar { background: #301b16; }
+#boss-health::-webkit-progress-value { background: linear-gradient(#d66949,#9b342e); }
+#boss-health::-moz-progress-bar { background: #bd4e36; }
+#boss-health-label { position: absolute; inset: 0; font: .75rem 'Lilita One', sans-serif; color: #fff4d4; text-shadow: 0 1px 2px #22120c; }

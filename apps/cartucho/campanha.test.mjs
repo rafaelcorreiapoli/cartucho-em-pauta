@@ -1,22 +1,24 @@
 import { rewardSize } from './public/jogar/campanha/batalha.mjs';
 import { fitTreeCamera } from './public/jogar/campanha/arvore.mjs';
-import { UNIT_SPRITES, RIGHT_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
+import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILDINGS, PHASES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
-test('construction uses an empty plot and spends gold once', () => {
+test('construction spends gold once and waits the full ten-second cycle', () => {
   const phase = startPhase();
-  assert.equal(build(phase, 0, 'vigia'), false);
-  assert.equal(build(phase, 1, 'garagem'), false);
+  assert.equal(BUILDINGS.quartel.interval, 10);
+  assert.equal(build(phase, 0, 'quartel'), false);
   assert.equal(build(phase, -1, 'quartel'), false);
-  assert.equal(build(phase, 1, 'vigia'), true);
-  assert.equal(build(phase, 1, 'vigia'), false);
-  assert.equal(phase.gold, 0);
+  assert.equal(build(phase, 1, 'quartel'), true);
+  assert.equal(build(phase, 1, 'quartel'), false);
+  assert.equal(phase.gold, 30);
   phase.status = 'battle';
-  step(phase, 0.05);
-  assert.deepEqual(phase.allies.map(unit => unit.kind), ['quartel', 'vigia']);
+  for (let tick = 0; tick < 199; tick++) step(phase, .05);
+  assert.equal(phase.allies.length, 0);
+  step(phase, .1);
+  assert.deepEqual(phase.allies.map(unit => unit.kind), ['quartel', 'quartel']);
 });
 
 test('a breach ends the phase without granting an upgrade', () => {
@@ -33,7 +35,7 @@ test('a breach ends the phase without granting an upgrade', () => {
 test('only enemy defeats earn gold and the death event reports the credited amount', () => {
   const phase = startPhase();
   phase.status = 'battle';
-  assert.equal(build(phase, 1, 'vigia'), true);
+  assert.equal(build(phase, 1, 'quartel'), true);
   const deaths = [];
   for (let tick = 0; tick < 2400 && phase.status === 'battle'; tick++) {
     step(phase, 0.05, event => {
@@ -44,14 +46,14 @@ test('only enemy defeats earn gold and the death event reports the credited amou
   assert.ok(deaths.some(death => !death.enemy));
   assert.ok(deaths.every(death => death.enemy ? death.gold > 0 : death.gold === 0));
   assert.equal(new Set(deaths.map(death => death.target.id)).size, deaths.length);
-  assert.equal(phase.gold, deaths.reduce((sum, death) => sum + death.gold, 0));
+  assert.equal(phase.gold, 30 + deaths.reduce((sum, death) => sum + death.gold, 0));
 });
 
 test('the skill tree requires the previous node, enough souls, and a break in battle', () => {
-  const phase = startPhase(0, [], 10);
+  const phase = startPhase(0, [], 1550);
   assert.equal(buyUpgrade(phase, 'cidadela'), false);
   assert.equal(buyUpgrade(phase, 'muralha'), true);
-  assert.equal(phase.souls, 8);
+  assert.equal(phase.souls, 1400);
   assert.equal(phase.hp, 240);
   phase.status = 'battle';
   assert.equal(buyUpgrade(phase, 'bastiao'), false);
@@ -63,7 +65,7 @@ test('the skill tree requires the previous node, enough souls, and a break in ba
   assert.equal(advance(phase).hp, 480);
 });
 
-test('upgrading a building spends gold and increases its next batch up to level three', () => {
+test('building upgrades increase the next batch without bypassing its cycle', () => {
   const phase = startPhase();
   assert.equal(upgradeBuilding(phase, 0), false);
   phase.status = 'battle';
@@ -71,18 +73,22 @@ test('upgrading a building spends gold and increases its next batch up to level 
   assert.equal(upgradeBuilding(phase, 0), true);
   assert.equal(phase.gold, 41);
   assert.equal(upgradeBuilding(phase, 0), false);
-  step(phase, 0.05);
+  step(phase, .05);
+  assert.equal(phase.allies.length, 0);
+  phase.plots[0].timer = .01;
+  step(phase, .05);
   assert.equal(phase.allies.length, 2);
   phase.gold = 60;
   assert.equal(upgradeBuilding(phase, 0), true);
   assert.equal(upgradeBuilding(phase, 0), false);
   assert.equal(phase.plots[0].level, 3);
-  for (let tick = 0; tick < 86; tick++) step(phase, 0.05);
+  phase.plots[0].timer = .01;
+  step(phase, .05);
   assert.equal(phase.allies.length, 5);
 });
 
 test('a branch can unlock two paths and convergences require every incoming path', () => {
-  const phase = startPhase(0, [], 40);
+  const phase = startPhase(0, [], 100000);
   assert.deepEqual(missingPrerequisites(phase, 'perimetro'), ['cidadela', 'abrigo']);
   assert.equal(buyUpgrade(phase, 'perimetro'), false);
   assert.equal(buyUpgrade(phase, 'muralha'), true);
@@ -108,16 +114,19 @@ test('political factions retain equivalent stats and their selection survives re
 });
 
 test('the parish recruits pastors and healing lands on the blessing frame', () => {
-  const phase = startPhase(0, [], 12);
+  const phase = startPhase(0, [], 1000);
   phase.gold = 500;
   assert.equal(build(phase, 1, 'garagem'), true);
   assert.equal(buyUpgrade(phase, 'saude'), true);
   phase.status = 'battle';
   phase.nextWave = 100;
+  for (const plot of phase.plots) if (plot) plot.timer = 0;
   step(phase, .05);
   const pastor = phase.allies.find(unit => unit.kind === 'garagem');
   const wounded = phase.allies.find(unit => unit.kind === 'quartel');
   wounded.hp = 5;
+  wounded.x = 110; wounded.y = 250;
+  pastor.x = 100; pastor.y = 250;
   pastor.cooldown = 0;
   const events = [];
   step(phase, .05, event => events.push(event));
@@ -162,7 +171,7 @@ test('a street mobilization troop applies its charge only on the first strike', 
 });
 
 test('every new talent is reachable and every production building has a valid troop and unlock', () => {
-  const phase = startPhase(0, [], 10000);
+  const phase = startPhase(0, [], 100000);
   let pending = new Set(Object.keys(UPGRADES));
   while (pending.size) {
     let bought = 0;
@@ -315,16 +324,19 @@ test('every unit, building and talent has a distinct packaged artwork', async ()
     await access(new URL('./public/jogar/campanha/arte/' + UNIT_SPRITES[kind].file, import.meta.url));
     await access(new URL('./public/jogar/campanha/arte/' + BUILDINGS[kind].art + '.webp', import.meta.url));
   }
-  for (const key of Object.keys(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/talentos/' + key + '.webp', import.meta.url));
+  for (const sprite of Object.values(BOSS_SPRITES)) await access(new URL('./public/jogar/campanha/arte/' + sprite.file, import.meta.url));
+  for (const key of Object.keys(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/talentos-a/' + key + '.webp', import.meta.url));
 });
 
-test('two funded strategies can finish the campaign while an idle defense fails', async () => {
+test('a funded mixed route can finish thirty stages and idle defense fails', async () => {
   const { simulateCampaign } = await import('./validation/balance.mjs');
   for (const strategy of ['mixed', 'frontline']) {
-    const phases = simulateCampaign(strategy);
-    assert.equal(phases.length, PHASES.length, strategy);
-    assert.equal(phases.at(-1).status, 'victory', strategy);
-    for (const phase of phases) {
+    const phaseLimit = strategy === 'mixed' ? PHASES.length : 5;
+    const phases = simulateCampaign(strategy, {phaseLimit});
+    const completed = phases.filter(phase => phase.status !== 'defeat');
+    assert.equal(completed.length, phaseLimit, strategy);
+    assert.equal(phases.at(-1).status, strategy === 'mixed' ? 'victory' : 'intermission', strategy);
+    for (const phase of completed) {
       assert.ok(phase.hp > 0);
       assert.ok(phase.fallenAllies > 0, 'Victory should still require replacing fallen troops');
       assert.equal(phase.waves.length, 3);
@@ -348,4 +360,111 @@ test('opposing troops use the existing cartoon atlases with valid animation cell
       assert.ok(cell.row >= 0 && cell.row < sheet.rows);
     }
   }
+});
+
+
+test('allies keep advancing right after a horde, including beyond the former rally point', () => {
+  const phase = startPhase(0, [], 0, 'esquerda', false);
+  phase.status = 'battle';
+  phase.nextWave = 100;
+  phase.plots = [];
+  phase.allies = [600, 700, 900, 950].map((x, id) => ({ ...UNITS.quartel, id, kind: 'quartel', x, y: 250, hp: 36, cooldown: 1, swing: 0, direction: -1 }));
+  const original = phase.allies.map(unit => unit.x);
+  for (let tick = 0; tick < 20; tick++) step(phase, .05);
+  for (const [index, unit] of phase.allies.entries()) {
+    assert.ok(unit.x >= original[index]);
+    assert.equal(unit.direction, 1);
+  }
+  assert.ok(phase.allies[1].x > 700);
+});
+
+test('campaign has thirty phases and one five-times-size titan at each milestone', () => {
+  assert.equal(PHASES.length, 30);
+  assert.deepEqual(PHASES.flatMap((phase, index) => phase.boss ? [index + 1] : []), [10,20,30]);
+  assert.equal(new Set(PHASES.map(phase => phase.name)).size, 30);
+  for (const phase of PHASES) {
+    assert.ok(phase.spawnInterval > 0);
+    assert.equal(phase.waves.length, 3);
+    if (!phase.boss) continue;
+    assert.ok(BOSSES[phase.boss]);
+    assert.equal(BOSS_SPRITES[phase.boss].size, UNIT_SPRITES.escudo.size * 5);
+    assert.equal(BOSS_SPRITES[phase.boss].walkFrames, 8);
+  }
+});
+
+test('archery costs 300 souls and advanced talents reach 5000', () => {
+  assert.equal(UPGRADES.auditorio.cost, 300);
+  assert.equal(Math.max(...Object.values(UPGRADES).map(node => node.cost)), 5000);
+  const state = startPhase(0, [], 299);
+  state.gold = 1000;
+  assert.equal(build(state, 1, 'vigia'), false);
+  assert.equal(buyUpgrade(state, 'auditorio'), false);
+  state.souls++;
+  assert.equal(buyUpgrade(state, 'auditorio'), true);
+  assert.equal(state.souls, 0);
+  assert.equal(build(state, 1, 'vigia'), true);
+});
+
+test('each enemy death grants one soul and allied deaths grant none', () => {
+  const state = startPhase();
+  state.status = 'battle';
+  state.plots = [];
+  state.nextWave = 100;
+  state.allies = [{ ...UNITS.rede, kind: 'rede', id: 1, x: 100, y: 250, maxHp: 27, cooldown: 0, swing: 0 }];
+  state.enemies = [200,210].map((x, i) => ({ kind: 'raider', id: i+2, x, y: 250, hp: 1, maxHp: 1, damage: 0, range: 1, speed: 0, cooldown: 100, swing: 0 }));
+  for (let i=0;i<12;i++) step(state,.05);
+  assert.equal(state.souls, 2);
+  const restoredSouls = state.souls;
+  state.allies = [{ ...UNITS.quartel, kind:'quartel', id:20, x:200,y:250,hp:1,maxHp:36,cooldown:100,swing:0 }];
+  state.enemies = [{ ...BOSSES.marcal, kind:'marcal', id:21, x:250,y:250,cooldown:0,swing:0 }];
+  for(let i=0;i<20;i++) step(state,.05);
+  assert.equal(state.allies.length,0);
+  assert.equal(state.souls,restoredSouls);
+});
+
+test('titans appear once in the final wave and must die before victory', () => {
+  const state = startPhase(29);
+  state.status='battle';
+  state.plots=[];
+  state.wave=1; state.clearedWaves=2; state.nextWave=0;
+  step(state,.05);
+  assert.equal(state.queue.filter(kind => kind==='bolsonaro').length,1);
+  const boss=state.queue.indexOf('bolsonaro');
+  assert.ok(boss>=0);
+  state.queue=['bolsonaro']; state.spawnTimer=0;
+  step(state,.05);
+  assert.equal(state.enemies.filter(unit=>unit.boss).length,1);
+  assert.equal(state.status,'battle');
+  state.queue=[]; state.enemies=[]; state.projectiles=[];
+  step(state,.05);
+  assert.equal(state.status,'victory');
+});
+
+test('saved battles resume with buildings, timers, units and attack references intact', async () => {
+  const {campaignRecord,restoreCampaign}=await import('./public/jogar/campanha/progresso.mjs');
+  const state=startPhase(3,['treino'],123);
+  state.status='battle';
+  state.wave=0; state.nextWave=100;
+  state.plots[0].level=3; state.plots[0].timer=4.7;
+  state.allies=[{...UNITS.quartel,id:1,kind:'quartel',x:200,y:250,maxHp:36,cooldown:.7,swing:.2}];
+  state.enemies=[{...UNITS.quartel,id:2,kind:'raider',x:220,y:250,maxHp:36,cooldown:.7,swing:.2}];
+  state.allies[0].pendingAttack={target:state.enemies[0],remaining:.1};
+  state.enemies[0].pendingAttack={target:state.allies[0],remaining:.1};
+  state.projectiles=[{fighter:state.allies[0],target:state.enemies[0],direction:1,damage:10,remaining:.2,shot:1}];
+  const resumed=restoreCampaign(JSON.parse(JSON.stringify(campaignRecord(state))));
+  assert.equal(resumed.status,'battle');
+  assert.equal(resumed.souls,123);
+  assert.equal(resumed.plots[0].level,3);
+  assert.equal(resumed.plots[0].timer,4.7);
+  assert.equal(resumed.allies[0].pendingAttack.target,resumed.enemies[0]);
+  assert.equal(resumed.enemies[0].pendingAttack.target,resumed.allies[0]);
+  assert.equal(resumed.projectiles[0].target,resumed.enemies[0]);
+  step(resumed,.05);
+  assert.ok(resumed.elapsed>0);
+  const fresh=startPhase(0,[],0,resumed.faction);
+  assert.deepEqual(fresh.upgrades,[]);
+  assert.equal(fresh.souls,0);
+  assert.equal(fresh.phase,0);
+  assert.equal(restoreCampaign({phase:999,upgrades:[],souls:0}),null);
+  assert.equal(restoreCampaign({phase:5,upgrades:['treino'],souls:12,status:'victory'}).status,'intermission');
 });

@@ -13,7 +13,8 @@
     <div class="title-content">
       <h1 id="title-heading"><span>Base</span> Aliada</h1>
       <div class="title-actions">
-        <button id="title-play" type="button">Jogar</button>
+        <button id="title-continue" type="button" hidden>Continuar</button>
+        <button id="title-play" type="button">Novo jogo</button>
         <button id="title-settings" type="button">Configurações</button>
       </div>
     </div>
@@ -48,6 +49,10 @@
     <section class="front" aria-label="Campo de batalha">
       <div class="field">
         <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>
+        <div id="boss-hud" hidden aria-label="Chefe da horda">
+          <strong id="boss-name"></strong>
+          <div><progress id="boss-health" aria-label="Vida do chefe"></progress><span id="boss-health-label"></span></div>
+        </div>
         <div id="buildings" class="buildings" role="group" aria-label="Tipos de construção"></div>
         <div class="report" id="report" hidden>
           <div class="report-card">
@@ -73,6 +78,7 @@
       <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
       <button type="button" id="change-faction">Trocar facção e reiniciar fase</button>
       <button type="button" id="collisions" aria-pressed="true">Colisão de tropas ligada</button>
+      <button type="button" id="main-menu">Menu principal</button>
       <button type="button" id="sound" aria-pressed="true">Som ligado</button>
       <label class="music-volume" for="music-volume">Música <input id="music-volume" type="range" min="0" max="100" value="25"></label>
       <small class="music-credit">“March of the Spoons” — <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700008" target="_blank" rel="noopener">Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>

@@ -107,10 +107,15 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       context.stroke();
       const art = images.get(key);
       if (art?.complete && art.naturalWidth) {
-        context.globalAlpha = locked ? 0.4 : 1;
-        context.drawImage(art, x - 36, y - 37, 72, 72);
-        context.globalAlpha = 1;
+        context.save();
+        frame(x, y, halfSize, 8);
+        context.clip();
+        context.globalAlpha = locked ? .4 : 1;
+        context.drawImage(art, x - 40, y - 40, 80, 80);
+        context.restore();
       }
+      context.fillStyle = '#132017e6';
+      context.fillRect(x - 36, y - 35, 25, 17);
       context.font = "400 14px 'Lilita One'";
       context.textAlign = 'left';
       context.fillStyle = '#eff1d9';
@@ -145,7 +150,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
   for (const [key] of entries) {
     const image = new Image();
     image.addEventListener('load', draw);
-    image.src = './arte/talentos/' + key + '.webp';
+    image.src = './arte/talentos-a/' + key + '.webp';
     images.set(key, image);
   }
 

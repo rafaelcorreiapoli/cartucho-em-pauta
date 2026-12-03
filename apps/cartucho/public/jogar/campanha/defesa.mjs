@@ -1,3 +1,5 @@
+import { PHASES, BOSSES } from './fases.mjs';
+export { PHASES, BOSSES } from './fases.mjs';
 import { separateTroops } from './colisao.mjs';
 import { BUILDINGS, FACTIONS, UNITS, buildingUnlocked } from './catalogo.mjs';
 export { BUILDINGS, FACTIONS, UNITS, buildingName, unitName, buildingUnlocked } from './catalogo.mjs';
@@ -12,42 +14,42 @@ export const TALENT_CATEGORIES = {
 };
 
 export const UPGRADES = {
-  muralha: { name: 'Blindagem do palanque', description: '+80 de vida da base', cost: 2, health: 80, art: 'quartel', category: 'gerais', x: -280, y: -1150, requires: [] },
-  bastiao: { name: 'Cercadinho reforçado', description: '+100 de vida da base', cost: 3, health: 100, art: 'quartel', category: 'gerais', x: -560, y: -1510, requires: ['muralha'] },
-  cidadela: { name: 'Base blindada', description: '+140 de vida da base', cost: 5, health: 140, art: 'quartel', category: 'gerais', x: -560, y: -1870, requires: ['bastiao'] },
-  abrigo: { name: 'Tenda do cafezinho', description: '+20% de vida das tropas', cost: 3, troopHealth: 0.2, art: 'quartel', category: 'gerais', x: 0, y: -1510, requires: ['muralha'] },
-  perimetro: { name: 'Palanque fechado', description: '+160 de vida da base e +15% de vida das tropas', cost: 6, health: 160, troopHealth: 0.15, art: 'quartel', category: 'gerais', x: -280, y: -2230, requires: ['cidadela', 'abrigo'] },
+  muralha: { name: 'Blindagem do palanque', description: '+80 de vida da base', cost: 150, health: 80, art: 'quartel', category: 'gerais', x: -280, y: -1150, requires: [] },
+  bastiao: { name: 'Cercadinho reforçado', description: '+100 de vida da base', cost: 400, health: 100, art: 'quartel', category: 'gerais', x: -560, y: -1510, requires: ['muralha'] },
+  cidadela: { name: 'Base blindada', description: '+140 de vida da base', cost: 1000, health: 140, art: 'quartel', category: 'gerais', x: -560, y: -1870, requires: ['bastiao'] },
+  abrigo: { name: 'Tenda do cafezinho', description: '+20% de vida das tropas', cost: 250, troopHealth: 0.2, art: 'quartel', category: 'gerais', x: 0, y: -1510, requires: ['muralha'] },
+  perimetro: { name: 'Palanque fechado', description: '+160 de vida da base e +15% de vida das tropas', cost: 2500, health: 160, troopHealth: 0.15, art: 'quartel', category: 'gerais', x: -280, y: -2230, requires: ['cidadela', 'abrigo'] },
 
-  treino: { name: 'Militância calejada', description: '+20% de dano das tropas', cost: 2, damage: 0.2, art: 'vigia', category: 'gerais', x: 280, y: -1150, requires: [] },
-  vanguarda: { name: 'Casca grossa', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3, art: 'vigia', category: 'gerais', x: 280, y: -1510, requires: ['treino'] },
-  elite: { name: 'Tropa do gabinete', description: '+25% de dano das tropas', cost: 5, damage: 0.25, art: 'vigia', category: 'gerais', x: 280, y: -1870, requires: ['vanguarda'] },
-  preciso: { name: 'Na ponta da língua', description: '+20% de dano das tropas', cost: 3, damage: 0.2, art: 'vigia', category: 'gerais', x: 840, y: -1510, requires: ['treino'] },
-  companhia: { name: 'Fechados com a base', description: '+25% de vida e +15% de dano das tropas', cost: 6, troopHealth: 0.25, damage: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2230, requires: ['elite', 'preciso'] },
+  treino: { name: 'Militância calejada', description: '+20% de dano das tropas', cost: 100, damage: 0.2, art: 'vigia', category: 'gerais', x: 280, y: -1150, requires: [] },
+  vanguarda: { name: 'Casca grossa', description: '+30% de vida das tropas', cost: 150, troopHealth: 0.3, art: 'vigia', category: 'gerais', x: 280, y: -1510, requires: ['treino'] },
+  elite: { name: 'Tropa do gabinete', description: '+25% de dano das tropas', cost: 1000, damage: 0.25, art: 'vigia', category: 'gerais', x: 280, y: -1870, requires: ['vanguarda'] },
+  preciso: { name: 'Na ponta da língua', description: '+20% de dano das tropas', cost: 450, damage: 0.2, art: 'vigia', category: 'gerais', x: 840, y: -1510, requires: ['treino'] },
+  companhia: { name: 'Fechados com a base', description: '+25% de vida e +15% de dano das tropas', cost: 2200, troopHealth: 0.25, damage: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2230, requires: ['elite', 'preciso'] },
 
-  logistica: { name: 'Chama no grupo', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8, art: 'garagem', category: 'mobilizacao', x: 0, y: 1150, requires: [] },
-  reserva: { name: 'Fundo do cafezinho', description: '+30 de ouro no início da fase', cost: 3, gold: 30, art: 'garagem', category: 'mobilizacao', x: 280, y: 1510, requires: ['logistica'] },
-  convocacao: { name: 'Todo mundo na rua', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75, art: 'garagem', category: 'mobilizacao', x: 280, y: 1870, requires: ['reserva'] },
-  depositos: { name: 'Vaquinha da base', description: '+25 de ouro no início da fase', cost: 3, gold: 25, art: 'garagem', category: 'mobilizacao', x: -280, y: 1510, requires: ['logistica'] },
-  corredores: { name: 'Excursão para Brasília', description: 'Intervalo de recrutamento 15% menor e +40 de ouro inicial', cost: 6, interval: 0.85, gold: 40, art: 'garagem', category: 'mobilizacao', x: 0, y: 2230, requires: ['convocacao', 'rua'] },
+  logistica: { name: 'Chama no grupo', description: 'Intervalo de recrutamento 10% menor', cost: 250, interval: 0.9, art: 'garagem', category: 'mobilizacao', x: 0, y: 1150, requires: [] },
+  reserva: { name: 'Fundo do cafezinho', description: '+30 de ouro no início da fase', cost: 400, gold: 30, art: 'garagem', category: 'mobilizacao', x: 280, y: 1510, requires: ['logistica'] },
+  convocacao: { name: 'Todo mundo na rua', description: 'Intervalo de recrutamento mais 15% menor', cost: 1200, interval: 0.85, art: 'garagem', category: 'mobilizacao', x: 280, y: 1870, requires: ['reserva'] },
+  depositos: { name: 'Vaquinha da base', description: '+25 de ouro no início da fase', cost: 500, gold: 25, art: 'garagem', category: 'mobilizacao', x: -280, y: 1510, requires: ['logistica'] },
+  corredores: { name: 'Excursão para Brasília', description: 'Intervalo de recrutamento 10% menor e +40 de ouro inicial', cost: 2200, interval: 0.9, gold: 40, art: 'garagem', category: 'mobilizacao', x: 0, y: 2230, requires: ['convocacao', 'rua'] },
 
-  comando: { name: 'Acordão de emergência', description: '+80 de vida da base e +30% de dano das tropas', cost: 7, health: 80, damage: 0.3, art: 'vigia', category: 'gerais', x: 0, y: -2590, requires: ['perimetro', 'companhia'] },
-  retaguarda: { name: 'Apoio nos bastidores', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 7, troopHealth: 0.25, gold: 45, art: 'garagem', category: 'mobilizacao', x: 0, y: 2950, requires: ['buzina', 'mutirao'] },
-  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e intervalo de recrutamento 20% menor', cost: 9, health: 150, interval: 0.8, art: 'quartel', category: 'gerais', x: 280, y: -2950, requires: ['comando', 'disciplina'] },
-  organizacao: { name: 'Carteirinha carimbada', description: 'Libera a Sede do Sindicato e os sindicalistas', cost: 2, unlock: 'escudo', art: 'quartel', category: 'melee', x: -996, y: -575, requires: [] },
-  saude: { name: 'Cuidado da comunidade', description: '+30% de cura dos pastores', cost: 3, unitKind: 'garagem', unitHeal: .3, art: 'vigia', category: 'suporte', x: -996, y: 575, requires: [] },
-  rede: { name: 'Autodefesa da ocupação', description: 'Libera a Ocupação Urbana e o Black Bloc', cost: 3, unlock: 'rede', art: 'vigia', category: 'ranged', x: 1308, y: -755, requires: ['auditorio'] },
-  rua: { name: 'Terra e resistência', description: 'Libera o Acampamento do MST e seus brigadistas', cost: 2, unlock: 'movimento', art: 'garagem', category: 'mobilizacao', x: -280, y: 1870, requires: ['depositos'] },
-  gabinete: { name: 'Cátedra de resistência', description: 'Libera o Departamento de Humanas e seus professores', cost: 6, unlock: 'gabinete', art: 'quartel', category: 'magic', x: 1308, y: 755, requires: ['volume'] },
-  faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 2, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', category: 'melee', x: -1448, y: -513, requires: ['organizacao'] },
-  auditorio: { name: 'Pontaria ancestral', description: '+20% de dano dos arqueiros', cost: 3, unitKind: 'vigia', unitDamage: 0.2, art: 'vigia', category: 'ranged', x: 996, y: -575, requires: [] },
-  volume: { name: 'Bênção da comunidade', description: '+25% de dano dos pastores', cost: 3, unitKind: 'garagem', unitDamage: 0.25, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
-  colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 3, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', category: 'melee', x: -1168, y: -997, requires: ['organizacao'] },
-  receita: { name: 'Mãos que acolhem', description: '+40% de cura dos pastores', cost: 4, unitKind: 'garagem', unitHeal: 0.4, art: 'vigia', category: 'suporte', x: -1308, y: 755, requires: ['saude'] },
-  viral: { name: 'Pedrada certeira', description: '+25% de dano do Black Bloc', cost: 4, unitKind: 'rede', unitDamage: 0.25, art: 'vigia', category: 'ranged', x: 1619, y: -935, requires: ['rede'] },
-  buzina: { name: 'Força do mutirão', description: '+25% de dano dos brigadistas', cost: 3, unitKind: 'movimento', unitDamage: 0.25, art: 'garagem', category: 'mobilizacao', x: 280, y: 2590, requires: ['corredores'] },
-  emenda: { name: 'Tese bem defendida', description: '+35% de vida dos professores', cost: 5, unitKind: 'gabinete', unitHealth: 0.35, art: 'quartel', category: 'magic', x: 1619, y: 935, requires: ['gabinete'] },
-  disciplina: { name: 'Questão de ordem', description: 'Ataques de todas as tropas 15% mais rápidos', cost: 5, attackSpeed: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2590, requires: ['companhia'] },
-  mutirao: { name: 'Mutirão de domingo', description: 'Construções custam 15% menos ouro', cost: 4, constructionDiscount: 0.15, art: 'garagem', category: 'mobilizacao', x: -280, y: 2590, requires: ['corredores'] },
+  comando: { name: 'Acordão de emergência', description: '+80 de vida da base e +30% de dano das tropas', cost: 3500, health: 80, damage: 0.3, art: 'vigia', category: 'gerais', x: 0, y: -2590, requires: ['perimetro', 'companhia'] },
+  retaguarda: { name: 'Apoio nos bastidores', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 3500, troopHealth: 0.25, gold: 45, art: 'garagem', category: 'mobilizacao', x: 0, y: 2950, requires: ['buzina', 'mutirao'] },
+  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e intervalo de recrutamento 10% menor', cost: 5000, health: 150, interval: 0.9, art: 'quartel', category: 'gerais', x: 280, y: -2950, requires: ['comando', 'disciplina'] },
+  organizacao: { name: 'Carteirinha carimbada', description: 'Libera a Sede do Sindicato e os sindicalistas', cost: 500, unlock: 'escudo', art: 'quartel', category: 'melee', x: -996, y: -575, requires: [] },
+  saude: { name: 'Cuidado da comunidade', description: '+30% de cura dos pastores', cost: 450, unitKind: 'garagem', unitHeal: .3, art: 'vigia', category: 'suporte', x: -996, y: 575, requires: [] },
+  rede: { name: 'Autodefesa da ocupação', description: 'Libera a Ocupação Urbana e o Black Bloc', cost: 1300, unlock: 'rede', art: 'vigia', category: 'ranged', x: 1308, y: -755, requires: ['auditorio'] },
+  rua: { name: 'Terra e resistência', description: 'Libera o Acampamento do MST e seus brigadistas', cost: 900, unlock: 'movimento', art: 'garagem', category: 'mobilizacao', x: -280, y: 1870, requires: ['depositos'] },
+  gabinete: { name: 'Cátedra de resistência', description: 'Libera o Departamento de Humanas e seus professores', cost: 2500, unlock: 'gabinete', art: 'quartel', category: 'magic', x: 1308, y: 755, requires: ['volume'] },
+  faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 350, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', category: 'melee', x: -1448, y: -513, requires: ['organizacao'] },
+  auditorio: { name: 'Arquearia', description: 'Libera a Casa de Cultura Indígena e os arqueiros', cost: 300, unlock: 'vigia', art: 'vigia', category: 'ranged', x: 996, y: -575, requires: [] },
+  volume: { name: 'Bênção da comunidade', description: '+25% de dano dos pastores', cost: 600, unitKind: 'garagem', unitDamage: 0.25, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
+  colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 800, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', category: 'melee', x: -1168, y: -997, requires: ['organizacao'] },
+  receita: { name: 'Mãos que acolhem', description: '+40% de cura dos pastores', cost: 1400, unitKind: 'garagem', unitHeal: 0.4, art: 'vigia', category: 'suporte', x: -1308, y: 755, requires: ['saude'] },
+  viral: { name: 'Pedrada certeira', description: '+25% de dano do Black Bloc', cost: 1800, unitKind: 'rede', unitDamage: 0.25, art: 'vigia', category: 'ranged', x: 1619, y: -935, requires: ['rede'] },
+  buzina: { name: 'Força do mutirão', description: '+25% de dano dos brigadistas', cost: 1600, unitKind: 'movimento', unitDamage: 0.25, art: 'garagem', category: 'mobilizacao', x: 280, y: 2590, requires: ['corredores'] },
+  emenda: { name: 'Tese bem defendida', description: '+35% de vida dos professores', cost: 2500, unitKind: 'gabinete', unitHealth: 0.35, art: 'quartel', category: 'magic', x: 1619, y: 935, requires: ['gabinete'] },
+  disciplina: { name: 'Questão de ordem', description: 'Ataques de todas as tropas 15% mais rápidos', cost: 3000, attackSpeed: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2590, requires: ['companhia'] },
+  mutirao: { name: 'Mutirão de domingo', description: 'Construções custam 15% menos ouro', cost: 2000, constructionDiscount: 0.15, art: 'garagem', category: 'mobilizacao', x: -280, y: 2590, requires: ['corredores'] },
 
 };
 
@@ -76,14 +78,7 @@ function campaignBonuses(upgrades) {
   return bonuses;
 }
 
-export const PHASES = [
-  { name: 'A praça é nossa', waves: [[10, 0, 0], [14, 2, 0], [20, 3, 2]] },
-  { name: 'Cerco ao palanque', waves: [[16, 3, 2], [20, 5, 4], [26, 7, 6]] },
-  { name: 'Caravana na estrada', waves: [[18, 7, 4], [22, 11, 6], [26, 15, 8]] },
-  { name: 'A batalha dos grupos', waves: [[28, 6, 8], [34, 10, 10], [40, 14, 12]] },
-  { name: 'Votação decisiva', waves: [[24, 15, 10], [30, 20, 12], [36, 24, 16]] },
-  { name: 'Último ato em Brasília', waves: [[30, 10, 8], [42, 24, 16], [50, 30, 20]] },
-];
+
 
 const RAIDERS = { hp: 24, damage: 8, range: 18, speed: 54 };
 const HEAVY = { hp: 85, damage: 14, range: 24, radius: 20, speed: 36, attackInterval: 1.5 };
@@ -99,8 +94,8 @@ export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esque
   return {
     phase, collisions, faction: Object.hasOwn(FACTIONS, faction) ? faction : 'esquerda', upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold + phase * 35,
-    plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: 0 } : null),
-    wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
+    plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: BUILDINGS.quartel.interval * bonuses.interval } : null),
+    wave: -1, clearedWaves: 0, nextWave: 12, queue: [], spawnTimer: 0,
     allies: [], enemies: [], projectiles: [], elapsed: 0, nextId: 0, nextShot: 0,
   };
 }
@@ -114,7 +109,7 @@ export function build(state, slot, kind) {
   if (!building || !['ready', 'battle'].includes(state.status) ||
       !Number.isInteger(slot) || state.plots[slot] !== null || !buildingUnlocked(state, kind) || state.gold < constructionCost(state, kind)) return false;
   state.gold -= constructionCost(state, kind);
-  state.plots[slot] = { kind, level: 1, timer: 0 };
+  state.plots[slot] = { kind, level: 1, timer: building.interval * state.bonuses.interval };
   return true;
 }
 
@@ -166,11 +161,14 @@ function updateWave(state, dt) {
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
       const kind = state.queue.shift();
-      const stats = kind === 'heavy' ? HEAVY : kind === 'shooter' ? SHOOTERS : RAIDERS;
-      const pressure = 1 + state.phase * .1 + state.wave * .06;
-      const enemy = unit(state, { ...stats, hp: Math.round(stats.hp * pressure), damage: Math.round(stats.damage * (1 + state.phase * .05)) }, kind, FIELD_WIDTH - 16);
+      const boss = BOSSES[kind];
+      const stats = boss ?? (kind === 'heavy' ? HEAVY : kind === 'shooter' ? SHOOTERS : RAIDERS);
+      const phase = PHASES[state.phase];
+      const pressure = phase.healthScale + state.wave * .04;
+      const enemy = unit(state, boss ? stats : { ...stats, hp: Math.round(stats.hp * pressure), damage: Math.round(stats.damage * phase.damageScale) }, kind, boss ? FIELD_WIDTH - 110 : FIELD_WIDTH - 16);
+      if (boss) enemy.summonTimer = boss.summonInterval;
       state.enemies.push(enemy);
-      state.spawnTimer += state.phase < 3 ? 0.42 : 0.3 - (state.phase - 3) * 0.03;
+      state.spawnTimer += PHASES[state.phase].spawnInterval;
     }
     return;
   }
@@ -183,8 +181,12 @@ function updateWave(state, dt) {
   // Spread the different threats across the wave rather than spawning each type as one block.
   state.queue = groups.flatMap(([kind, count]) => Array.from({ length: count }, (_, index) =>
     ({ kind, order: (index + .5) / count }))).sort((a, b) => a.order - b.order).map(entry => entry.kind);
+  if (state.wave === waves.length - 1 && PHASES[state.phase].boss) {
+    // Arrive with the final wave, after its first escort units.
+    state.queue.splice(Math.min(5, state.queue.length), 0, PHASES[state.phase].boss);
+  }
   state.spawnTimer = 0;
-  state.nextWave = 2;
+  state.nextWave = 4;
 }
 
 function applyHit(state, attack, emit) {
@@ -199,7 +201,8 @@ function applyHit(state, attack, emit) {
     emit?.({ type: 'hit', fighter, target: victim, shot });
     if (victim.hp > 0) continue;
     const enemy = direction === 1;
-    const gold = enemy ? KILL_GOLD[victim.kind] ?? 4 : 0;
+    const gold = enemy ? BOSSES[victim.kind]?.gold ?? KILL_GOLD[victim.kind] ?? 4 : 0;
+    if (enemy) state.souls++;
     state.gold += gold;
     emit?.({ type: 'death', target: victim, enemy, gold });
   }
@@ -263,8 +266,8 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
         Math.hypot(ally.x - fighter.x, state.collisions ? ally.y - fighter.y : 0) <= fighter.range);
       if (wounded) {
         fighter.cooldown = fighter.attackInterval;
-        fighter.swing = ATTACK_DURATION;
-        fighter.pendingAttack = { target: wounded, healing: true, remaining: ATTACK_CONTACT };
+        fighter.swing = fighter.attackDuration ?? ATTACK_DURATION;
+        fighter.pendingAttack = { target: wounded, healing: true, remaining: (fighter.attackDuration ?? ATTACK_DURATION) / 2 };
         fighter.moving = false;
         continue;
       }
@@ -277,11 +280,12 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
       target = opponent;
       distance = gap;
     }
-    const destination = target?.x ?? boundary;
+    const destination = target?.x ?? (hitBase ? boundary : Math.max(fighter.x, boundary));
+    if (!target && !hitBase) fighter.direction = direction;
     const gap = destination - fighter.x;
     const vertical = state.collisions && target ? target.y - fighter.y : 0;
     const travel = Math.hypot(gap, vertical);
-    const range = target || hitBase ? fighter.range : 0;
+    const range = target || hitBase ? fighter.range + Math.max(0, (target?.bodyRadius ?? 9) - 9) + Math.max(0, (fighter.bodyRadius ?? 9) - 9) : 0;
     fighter.moving = travel > range;
     if (fighter.moving) {
       fighter.direction = Math.sign(gap);
@@ -290,9 +294,9 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
       fighter.y += vertical / travel * movement;
     } else if (fighter.cooldown <= 0 && (target || hitBase)) {
       fighter.cooldown = fighter.attackInterval ?? 0.9;
-      fighter.swing = ATTACK_DURATION;
+      fighter.swing = fighter.attackDuration ?? ATTACK_DURATION;
       fighter.direction = Math.sign(gap) || direction;
-      fighter.pendingAttack = { target, remaining: ATTACK_CONTACT };
+      fighter.pendingAttack = { target, remaining: (fighter.attackDuration ?? ATTACK_DURATION) / 2 };
     }
   }
 }
@@ -303,6 +307,14 @@ export function step(state, dt, emit) {
   updateWave(state, dt);
   if (state.status !== 'battle') return;
   updateProjectiles(state, dt, emit);
+  for (const boss of state.enemies) {
+    if (!boss.summonInterval || boss.hp <= 0) continue;
+    boss.summonTimer -= dt;
+    if (boss.summonTimer <= 0) {
+      boss.summonTimer = boss.summonInterval;
+      state.queue.push('raider', 'raider', 'heavy');
+    }
+  }
   const { bonuses } = state;
   for (const plot of state.plots) {
     if (!plot) continue;
@@ -321,7 +333,7 @@ export function step(state, dt, emit) {
       state.allies.push(ally);
     }
   }
-  fight(state, state.allies, state.enemies, 674, 1, dt, emit);
+  fight(state, state.allies, state.enemies, FIELD_WIDTH - 16, 1, dt, emit);
   fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, damage => {
     state.hp = Math.max(0, state.hp - damage * .5);
   });
@@ -332,10 +344,8 @@ export function step(state, dt, emit) {
     state.status = 'defeat';
   } else if (state.wave === state.clearedWaves && !state.queue.length && !state.enemies.length && !state.projectiles.length) {
     state.clearedWaves++;
-    state.souls++;
     emit?.({ type: 'wave-cleared', last: state.clearedWaves === PHASES[state.phase].waves.length });
     if (state.clearedWaves === PHASES[state.phase].waves.length) {
-      state.souls++;
       state.status = state.phase === PHASES.length - 1 ? 'victory' : 'intermission';
     }
   }

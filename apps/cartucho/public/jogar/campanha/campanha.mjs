@@ -1,8 +1,9 @@
+import { campaignRecord, restoreCampaign } from './progresso.mjs';
 import { BASE_X, BUILDINGS, FACTIONS, PHASES, UPGRADES, TALENT_CATEGORIES, buildingName, unitName, buildingUnlocked, constructionCost, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
-import { UNIT_SPRITES, RIGHT_SPRITES, unitSprite, spriteCell, attackAnchor, impactAnchor } from './sprites.mjs';
+import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, attackAnchor, impactAnchor } from './sprites.mjs';
 
 const byId = id => document.getElementById(id);
 document.addEventListener('dragstart', event => event.preventDefault());
@@ -35,8 +36,10 @@ const labels = Object.fromEntries([
   'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count', 'wave',
 ].map(id => [id, byId(id)]));
 const saveKey = 'base-aliada-campanha-v1';
+let canContinue = false;
 let state = loadCampaign();
 let savedCheckpoint;
+let lastSavedAt = -Infinity;
 let selected = null;
 let pointer;
 let errorTimer;
@@ -49,37 +52,26 @@ let shownWave = '';
 
 function loadCampaign() {
   try {
-    const saved = JSON.parse(localStorage.getItem(saveKey));
-    if (Number.isInteger(saved?.phase) && PHASES[saved.phase] &&
-        Number.isSafeInteger(saved.souls) && saved.souls >= 0 &&
-        Array.isArray(saved.upgrades) && saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) {
-      const phase = startPhase(saved.phase, saved.upgrades, saved.souls, saved.faction, saved.collisions !== false);
-      if (['intermission', 'victory', 'defeat'].includes(saved.status)) {
-        phase.status = saved.status;
-        if (saved.status !== 'defeat') {
-          phase.clearedWaves = PHASES[phase.phase].waves.length;
-          phase.wave = phase.clearedWaves - 1;
-        }
-      }
-      return phase;
-    }
-  } catch {
-    // The current session is playable if the browser blocks storage.
-  }
+    const saved = restoreCampaign(JSON.parse(localStorage.getItem(saveKey)));
+    if (saved) { canContinue = true; return saved; }
+  } catch { /* A blocked or invalid save starts a fresh campaign. */ }
   return startPhase();
 }
 
-function saveCampaign() {
-  const { phase, upgrades, souls, status, faction, collisions } = state;
-  const checkpoint = JSON.stringify({ phase, upgrades, souls, faction, collisions, status: status === 'battle' ? 'ready' : status });
+function saveCampaign(force = false) {
+  if (titleOpen) return;
+  const now = performance.now();
+  if (!force && state.status === 'battle' && now - lastSavedAt < 3000) return;
+  const checkpoint = JSON.stringify(campaignRecord(state));
   if (checkpoint === savedCheckpoint) return;
-  savedCheckpoint = checkpoint;
   try {
     localStorage.setItem(saveKey, checkpoint);
-  } catch {
-    // The current session keeps the campaign in memory.
-  }
+    savedCheckpoint = checkpoint;
+    lastSavedAt = now;
+  } catch { /* The running campaign remains playable if storage is unavailable. */ }
 }
+window.addEventListener('pagehide', () => saveCampaign(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCampaign(true); });
 
 function image(file) {
   const result = new Image();
@@ -88,7 +80,7 @@ function image(file) {
   return result;
 }
 
-const basicArt = new Map([...Object.values(UNIT_SPRITES), ...Object.values(RIGHT_SPRITES)].map(sprite =>
+const basicArt = new Map([...Object.values(UNIT_SPRITES), ...Object.values(RIGHT_SPRITES), ...Object.values(BOSS_SPRITES)].map(sprite =>
   [sprite.file, image(sprite.file)]));
 
 
@@ -272,7 +264,7 @@ function syncReport() {
   switch (state.status) {
     case 'ready':
       title.textContent = PHASES[state.phase].name;
-      body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Ganhe ouro por abate e uma Alma por horda repelida. Concluir a fase rende uma Alma extra.';
+      body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Cada inimigo derrotado rende ouro e uma Alma.';
       reportAction('Iniciar defesa', () => { state.status = 'battle'; });
       break;
     case 'intermission':
@@ -300,13 +292,41 @@ function syncReport() {
 }
 
 const menu = byId('battle-menu');
-byId('title-play').addEventListener('click', () => {
+function showCampaign() {
   titleOpen = false;
   byId('title-screen').hidden = true;
   document.querySelector('.operation').inert = false;
   audio.unlock();
+  sync();
   byId('report-actions').querySelector('button')?.focus();
+}
+function syncTitle() {
+  byId('title-continue').hidden = !canContinue;
+  byId('title-continue').classList.toggle('is-primary', canContinue);
+  byId('title-play').classList.toggle('is-primary', !canContinue);
+}
+byId('title-play').addEventListener('click', () => {
+  state = startPhase(0, [], 0, state.faction, state.collisions);
+  effects.reset();
+  cancelConstruction();
+  shownStatus = null;
+  savedCheckpoint = undefined;
+  lastSavedAt = -Infinity;
+  canContinue = true;
+  syncTitle();
+  showCampaign();
 });
+byId('title-continue').addEventListener('click', showCampaign);
+byId('main-menu').addEventListener('click', () => {
+  if (!titleOpen) { saveCampaign(true); canContinue = true; }
+  menu.close();
+  titleOpen = true;
+  document.querySelector('.operation').inert = true;
+  byId('title-screen').hidden = false;
+  syncTitle();
+  byId('title-continue').focus();
+});
+syncTitle();
 byId('title-settings').addEventListener('click', () => menu.showModal());
 byId('collisions').addEventListener('click', () => {
   state.collisions = !state.collisions;
@@ -421,6 +441,14 @@ function syncTree() {
 
 function sync() {
   const phase = PHASES[state.phase];
+  const boss = state.enemies.find(unit => unit.boss && unit.hp > 0);
+  byId('boss-hud').hidden = !boss;
+  if (boss) {
+    byId('boss-name').textContent = boss.name;
+    byId('boss-health').max = boss.maxHp;
+    byId('boss-health').value = boss.hp;
+    byId('boss-health-label').textContent = Math.ceil(boss.hp) + ' / ' + boss.maxHp;
+  }
   byId('collisions').textContent = state.collisions ? 'Colisão de tropas ligada' : 'Colisão de tropas desligada';
   byId('collisions').setAttribute('aria-pressed', String(state.collisions));
   const playing = state.status === 'battle';

@@ -15,6 +15,12 @@ export const UNIT_SPRITES = {
   gabinete: sheet('professor', 40, [.34, .45]),
 };
 
+export const BOSS_SPRITES = {
+  'mamae-falei': { ...sheet('mamae-falei', 200, [.3,.45]), file: 'chefes/mamae-falei.webp' },
+  marcal: { ...sheet('marcal', 200, [.32,.4]), file: 'chefes/marcal.webp' },
+  bolsonaro: { ...sheet('bolsonaro', 200, [.32,.45]), file: 'chefes/bolsonaro.webp' },
+};
+
 // Preserve the opponent's existing green/yellow cartoon art instead of reverting
 // to the older detailed character atlases.
 export const RIGHT_SPRITES = {
@@ -24,6 +30,7 @@ export const RIGHT_SPRITES = {
 };
 
 export function unitSprite(kind, left) {
+  if (BOSS_SPRITES[kind]) return BOSS_SPRITES[kind];
   if (left) return UNIT_SPRITES[spriteKind(kind)] ?? UNIT_SPRITES.quartel;
   if (['vigia', 'rede', 'shooter'].includes(kind)) return RIGHT_SPRITES.ranged;
   if (['garagem', 'gabinete'].includes(kind)) return RIGHT_SPRITES.magic;
@@ -35,12 +42,13 @@ export function spriteKind(kind) {
 }
 
 export function spriteCell(sprite, unit, elapsed, deathAge) {
+  const duration = unit.attackDuration ?? ATTACK_DURATION;
   if (sprite.factionRows) {
     let column = unit.moving === false ? 0 : Math.floor(elapsed * sprite.walkFrames / .64 + unit.id) % sprite.walkFrames;
     let row = 2;
     if (unit.swing > 0) {
       row = 3;
-      column = Math.min(sprite.actionFrames - 1, Math.floor((ATTACK_DURATION - unit.swing + 1e-8) / ATTACK_DURATION * sprite.actionFrames));
+      column = Math.min(sprite.actionFrames - 1, Math.floor((duration - unit.swing + 1e-8) / duration * sprite.actionFrames));
     }
     if (deathAge !== undefined) {
       row = 3;
@@ -51,14 +59,14 @@ export function spriteCell(sprite, unit, elapsed, deathAge) {
   let index = unit.moving === false ? 0 : Math.floor(elapsed * sprite.walkFrames / .64 + unit.id) % sprite.walkFrames;
   if (unit.swing > 0) {
     index = 8 + Math.min(sprite.actionFrames - 1,
-      Math.floor((ATTACK_DURATION - unit.swing + 1e-8) / ATTACK_DURATION * sprite.actionFrames));
+      Math.floor((duration - unit.swing + 1e-8) / duration * sprite.actionFrames));
   }
   if (deathAge !== undefined) index = 12 + Math.min(sprite.deathFrames - 1, Math.floor(deathAge / .6 * sprite.deathFrames));
   return { column: index % sprite.columns, row: Math.floor(index / sprite.columns) };
 }
 
 export function attackAnchor(unit, verticalScale = 1) {
-  const sprite = UNIT_SPRITES[spriteKind(unit.kind)];
+  const sprite = BOSS_SPRITES[unit.kind] ?? UNIT_SPRITES[spriteKind(unit.kind)];
   const size = sprite?.size ?? 38;
   const [x, y] = sprite?.launch ?? [.3, .45];
   return {
@@ -68,7 +76,7 @@ export function attackAnchor(unit, verticalScale = 1) {
 }
 
 export function impactAnchor(unit, verticalScale = 1) {
-  const size = UNIT_SPRITES[spriteKind(unit.kind)]?.size ?? 38;
+  const size = (BOSS_SPRITES[unit.kind] ?? UNIT_SPRITES[spriteKind(unit.kind)])?.size ?? 38;
   return {
     x: unit.x,
     y: (unit.y ?? 213 + (unit.id * 61) % 102) - size * .45 * verticalScale,

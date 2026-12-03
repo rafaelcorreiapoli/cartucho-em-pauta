@@ -6,7 +6,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "check": "node --test campanha.test.mjs && node --check public/jogar/campanha/sprites.mjs && node --check public/jogar/campanha/colisao.mjs && node --check public/jogar/campanha/catalogo.mjs && node --check public/jogar/campanha/arvore.mjs && node --check public/jogar/campanha/batalha.mjs && node --check public/jogar/campanha/campanha.mjs && node --check public/portal.js && node --check public/jogar/player.js && node --check public/ranking-api.js && node --check netlify/functions/ranking.mjs && npm run build",
+    "check": "node --test campanha.test.mjs && node --check public/jogar/campanha/fases.mjs && node --check public/jogar/campanha/progresso.mjs && node --check public/jogar/campanha/sprites.mjs && node --check public/jogar/campanha/colisao.mjs && node --check public/jogar/campanha/catalogo.mjs && node --check public/jogar/campanha/arvore.mjs && node --check public/jogar/campanha/batalha.mjs && node --check public/jogar/campanha/campanha.mjs && node --check public/portal.js && node --check public/jogar/player.js && node --check public/ranking-api.js && node --check netlify/functions/ranking.mjs && npm run build",
     "balance": "node validation/balance.mjs"
   }
 }

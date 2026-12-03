@@ -1,4 +1,5 @@
 export function troopRadius(unit) {
+  if (unit.bodyRadius) return unit.bodyRadius;
   return unit.kind === 'garagem' || unit.kind === 'gabinete' || unit.kind === 'heavy' ? 12 : 9;
 }
 

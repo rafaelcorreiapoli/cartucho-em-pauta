@@ -1,0 +1,102 @@
+{
+  "generator": "built-in image_gen",
+  "approvedStyle": "Column A of exec-6525527f-c4a4-4dab-a146-a61e1cba63ab.png",
+  "groups": [
+    {
+      "columns": 4,
+      "rows": 3,
+      "keys": [
+        "muralha",
+        "bastiao",
+        "cidadela",
+        "abrigo",
+        "perimetro",
+        "treino",
+        "vanguarda",
+        "elite",
+        "preciso",
+        "companhia",
+        "logistica",
+        "reserva"
+      ],
+      "source": "exec-edefbace-9529-4609-b6ad-a0dac0f2c926.png",
+      "prompt": "Use case: stylized-concept. Production asset: ONE tile ATLAS of 12 square skill-tree ability illustrations for Base Aliada, a Brazilian political satire game. USER APPROVED STYLE A, the LEFT COLUMN of input image1 ONLY. Input image2 defines the approved character identities. Match COLUMN A exactly: very SIMPLE cartoon miniature scenes, dot eyes, big rounded bean heads, mitten hands, thick smooth dark-brown contours, broad flat muted colors, one simple shadow, olive/dark-green background with sparse angular leaf-like shadow shapes. The illustrated scene fills each square edge to edge. Close cropped heads/hands/props tell the ability story. Readable at 60 pixels. Do NOT use the painted style from B or print style from C. No painterly rendering, poster grain, complex details, realistic anatomy, shiny gradients or generic standalone flat clipart. Faces, clothes and proportions must match input2. Student carries a tan rectangular placard, never a plate. Indigenous archer has DARK warm brown skin, black tied-back hair, never headdress or facepaint. Pastor has black clerical shirt white collar and SMALL CLOSED burgundy Bible. Professor has gray puffy hair round glasses plum coat and LARGE OPEN red book. Black Bloc has triangular hood and face mask. Worker has yellow hardhat orange vest and moustache. MST worker has red cap green shirt hoe.\nCanvas ratio 4:3. EXACT uniform 4 COLUMNS by THREE ROWS, all square cells equal size, straight tile boundaries. Landscape canvas. Every cell is one independent full-bleed illustration, no inter-cell gutters, no external margin. Each cell background is a muted olive-green scene so tiles separate naturally. Keep important faces and props in central85% of each tile; natural close-up crops allowed at edges. NO LETTERS, no A/B/C, no numbers, no title, no text, no frame, no metal border, no UI buttons, no icons layered outside their cell. Do not merge adjacent scenes or repeat the same composition.\nExact scene order left-to-right top-to-bottom:\n1. small neighborhood student-union building front with sturdy wooden boards fastened over lower wall, a red blank banner above, strong defensive silhouette.\n2. close-up of sturdy wooden street barricade with gray metal corner brackets, a red flag glimpsed behind.\n3. compact committee building protected by broad gray metal shutters and reinforced doorway.\n4. smiling curly-haired student in red shirt and navy backpack drinking warm coffee under a cream canvas shelter.\n5. top-down close view of red-roof neighborhood committee surrounded by a protective wooden fence.\n6. curly-haired brown-haired student in red shirt and navy backpack thrusting his TAN RECTANGULAR protest placard forward, matches A row1 in reference, dot eyes.\n7. same student confidently bracing his backpack and taking a determined stance, a bold small green heart accent.\n8. same curly-haired student holding his placard upright, a small gold star pinned to red shirt, heroic close-up.\n9. close-up on determined student's face and hand firmly gripping wooden placard pole, a tiny yellow emphatic flash.\n10. same student shoulder-to-shoulder with moustached yellow-hardhat orange-vest union worker, warm friendly solidarity.\n11. student's navy backpack beside a compact tan clock on a simple wooden committee desk.\n12. humble Brazilian white cafezinho cup and squat clear glass jar full of gold coins on wooden desk, matches A row3 reference.\nReturn only the clean complete 4x3 production atlas, no explanation.",
+      "outputs": [
+        "public/jogar/campanha/arte/talentos-a/muralha.webp",
+        "public/jogar/campanha/arte/talentos-a/bastiao.webp",
+        "public/jogar/campanha/arte/talentos-a/cidadela.webp",
+        "public/jogar/campanha/arte/talentos-a/abrigo.webp",
+        "public/jogar/campanha/arte/talentos-a/perimetro.webp",
+        "public/jogar/campanha/arte/talentos-a/treino.webp",
+        "public/jogar/campanha/arte/talentos-a/vanguarda.webp",
+        "public/jogar/campanha/arte/talentos-a/elite.webp",
+        "public/jogar/campanha/arte/talentos-a/preciso.webp",
+        "public/jogar/campanha/arte/talentos-a/companhia.webp",
+        "public/jogar/campanha/arte/talentos-a/logistica.webp",
+        "public/jogar/campanha/arte/talentos-a/reserva.webp"
+      ]
+    },
+    {
+      "columns": 4,
+      "rows": 3,
+      "keys": [
+        "convocacao",
+        "depositos",
+        "corredores",
+        "comando",
+        "retaguarda",
+        "coalizao",
+        "organizacao",
+        "saude",
+        "rede",
+        "rua",
+        "gabinete",
+        "faixa"
+      ],
+      "source": "exec-40625a0b-ee52-42e1-b205-654126abd31a.png",
+      "prompt": "Use case: stylized-concept. Production asset: ONE tile ATLAS of 12 square skill-tree ability illustrations for Base Aliada, a Brazilian political satire game. USER APPROVED STYLE A, the LEFT COLUMN of input image1 ONLY. Input image2 defines the approved character identities. Match COLUMN A exactly: very SIMPLE cartoon miniature scenes, dot eyes, big rounded bean heads, mitten hands, thick smooth dark-brown contours, broad flat muted colors, one simple shadow, olive/dark-green background with sparse angular leaf-like shadow shapes. The illustrated scene fills each square edge to edge. Close cropped heads/hands/props tell the ability story. Readable at 60 pixels. Do NOT use the painted style from B or print style from C. No painterly rendering, poster grain, complex details, realistic anatomy, shiny gradients or generic standalone flat clipart. Faces, clothes and proportions must match input2. Student carries a tan rectangular placard, never a plate. Indigenous archer has DARK warm brown skin, black tied-back hair, never headdress or facepaint. Pastor has black clerical shirt white collar and SMALL CLOSED burgundy Bible. Professor has gray puffy hair round glasses plum coat and LARGE OPEN red book. Black Bloc has triangular hood and face mask. Worker has yellow hardhat orange vest and moustache. MST worker has red cap green shirt hoe.\nCanvas ratio 4:3. EXACT uniform 4 COLUMNS by THREE ROWS, all square cells equal size, straight tile boundaries. Landscape canvas. Every cell is one independent full-bleed illustration, no inter-cell gutters, no external margin. Each cell background is a muted olive-green scene so tiles separate naturally. Keep important faces and props in central85% of each tile; natural close-up crops allowed at edges. NO LETTERS, no A/B/C, no numbers, no title, no text, no frame, no metal border, no UI buttons, no icons layered outside their cell. Do not merge adjacent scenes or repeat the same composition.\nExact scene order left-to-right top-to-bottom:\n1. two cheerful students holding two tan protest placards and one red blank flag, compact crowd scene.\n2. close-up of two hands of different skin tones dropping gold coins into clear squat jar on wooden committee desk.\n3. compact blue campaign bus with plain red flag and a gold coin on roadside, playful simplified cartoon.\n4. moustached union worker in yellow hardhat pointing forward over a street barricade, determined tiny dot eyes.\n5. friendly short-haired pastor in black clerical shirt with white collar offering coffee to a curly-haired student.\n6. student, yellow-hardhat union worker and gray-haired round-glasses professor close together with raised joined hands.\n7. moustached smiling union worker in YELLOW HARDHAT and ORANGE safety vest, presenting a small blank red membership card.\n8. warm medium-brown skinned short dark-haired pastor in black shirt and white clerical collar, holding small CLOSED burgundy Bible with gold cross, other hand gently glowing green near a small heart.\n9. BLACK BLOC wearing triangular black hood and black face mask, two dot eyes, holding a Y-shaped wooden slingshot beside graffiti-covered cream wall.\n10. MST brigadista with red baseball cap green shirt and tan pants, holding wooden-handled metal hoe in front of dark canvas tent with red flag.\n11. gray fluffy-haired professor with round glasses and plum coat reading an OPEN red book in front of simplified concrete university pillar.\n12. curly-haired brown-haired red-shirt student raising a large tan RECTANGULAR protest placard high, hand gripping its wooden pole close to frame.\nReturn only the clean complete 4x3 production atlas, no explanation.",
+      "outputs": [
+        "public/jogar/campanha/arte/talentos-a/convocacao.webp",
+        "public/jogar/campanha/arte/talentos-a/depositos.webp",
+        "public/jogar/campanha/arte/talentos-a/corredores.webp",
+        "public/jogar/campanha/arte/talentos-a/comando.webp",
+        "public/jogar/campanha/arte/talentos-a/retaguarda.webp",
+        "public/jogar/campanha/arte/talentos-a/coalizao.webp",
+        "public/jogar/campanha/arte/talentos-a/organizacao.webp",
+        "public/jogar/campanha/arte/talentos-a/saude.webp",
+        "public/jogar/campanha/arte/talentos-a/rede.webp",
+        "public/jogar/campanha/arte/talentos-a/rua.webp",
+        "public/jogar/campanha/arte/talentos-a/gabinete.webp",
+        "public/jogar/campanha/arte/talentos-a/faixa.webp"
+      ]
+    },
+    {
+      "columns": 3,
+      "rows": 3,
+      "keys": [
+        "auditorio",
+        "volume",
+        "colete",
+        "receita",
+        "viral",
+        "buzina",
+        "emenda",
+        "disciplina",
+        "mutirao"
+      ],
+      "source": "exec-c2569f85-4eae-4ed3-b2ae-14f6f5731052.png",
+      "prompt": "Use case: stylized-concept. Production asset: ONE tile ATLAS of 9 square skill-tree ability illustrations for Base Aliada, a Brazilian political satire game. USER APPROVED STYLE A, the LEFT COLUMN of input image1 ONLY. Input image2 defines the approved character identities. Match COLUMN A exactly: very SIMPLE cartoon miniature scenes, dot eyes, big rounded bean heads, mitten hands, thick smooth dark-brown contours, broad flat muted colors, one simple shadow, olive/dark-green background with sparse angular leaf-like shadow shapes. The illustrated scene fills each square edge to edge. Close cropped heads/hands/props tell the ability story. Readable at 60 pixels. Do NOT use the painted style from B or print style from C. No painterly rendering, poster grain, complex details, realistic anatomy, shiny gradients or generic standalone flat clipart. Faces, clothes and proportions must match input2. Student carries a tan rectangular placard, never a plate. Indigenous archer has DARK warm brown skin, black tied-back hair, never headdress or facepaint. Pastor has black clerical shirt white collar and SMALL CLOSED burgundy Bible. Professor has gray puffy hair round glasses plum coat and LARGE OPEN red book. Black Bloc has triangular hood and face mask. Worker has yellow hardhat orange vest and moustache. MST worker has red cap green shirt hoe.\nCanvas ratio 3:3. EXACT uniform 3 COLUMNS by THREE ROWS, all square cells equal size, straight tile boundaries. Square canvas. Every cell is one independent full-bleed illustration, no inter-cell gutters, no external margin. Each cell background is a muted olive-green scene so tiles separate naturally. Keep important faces and props in central85% of each tile; natural close-up crops allowed at edges. NO LETTERS, no A/B/C, no numbers, no title, no text, no frame, no metal border, no UI buttons, no icons layered outside their cell. Do not merge adjacent scenes or repeat the same composition.\nExact scene order left-to-right top-to-bottom:\n1. deep warm-brown Indigenous Brazilian archer with straight tied-back BLACK hair and terracotta sleeveless shirt, close-up of eye hand wooden curved bow and ready arrow, matches A row2 reference, dot eyes and NO facepaint or headdress.\n2. warm medium-brown short dark-haired pastor in black clerical shirt and white collar, small closed burgundy Bible, raised hand blessing forward with two small gold rays.\n3. moustached orange-vest yellow-hardhat union worker with broad chest, hand pressed to reinforced orange safety vest and a small green heart.\n4. close-up of pastor's brown hands gently holding a wounded student's hand, small closed burgundy Bible with gold cross nearby, small green heart.\n5. triangular black-hood masked Black Bloc drawing a wooden Y-shaped slingshot, one gray stone and two small yellow accent marks.\n6. red-capped green-shirt MST brigadista swinging wooden-handled metal hoe forward, two short ochre motion marks.\n7. gray puffy-haired professor in round glasses and plum coat holding OPEN red book in front of himself protectively, a simple gold shield motif on page.\n8. close-up of student's hand holding tan stopwatch in front of red shirt, another hand grips protest sign pole at edge.\n9. smiling yellow-hardhat worker using a small wooden hammer beside two gold coins on a wooden committee desk.\nReturn only the clean complete 3x3 production atlas, no explanation.",
+      "outputs": [
+        "public/jogar/campanha/arte/talentos-a/auditorio.webp",
+        "public/jogar/campanha/arte/talentos-a/volume.webp",
+        "public/jogar/campanha/arte/talentos-a/colete.webp",
+        "public/jogar/campanha/arte/talentos-a/receita.webp",
+        "public/jogar/campanha/arte/talentos-a/viral.webp",
+        "public/jogar/campanha/arte/talentos-a/buzina.webp",
+        "public/jogar/campanha/arte/talentos-a/emenda.webp",
+        "public/jogar/campanha/arte/talentos-a/disciplina.webp",
+        "public/jogar/campanha/arte/talentos-a/mutirao.webp"
+      ]
+    }
+  ]
+}

@@ -6,8 +6,13 @@ Os arquivos utilizados pelo jogo estão em `public/jogar/campanha/arte/`:
 
 - `unidades/`: sete atlas WebP de 1024×1024 e sete retratos estáticos.
 - `construcoes/`: sete desenhos independentes, um por produtor.
-- `talentos/`: 33 ícones independentes, identificados pelo ID estável do talento.
+- `talentos-a/`: 33 cenas cartoon no estilo A aprovado, identificadas pelo ID estável do talento. Os ícones antigos de `talentos/` ficam como versão anterior.
+- `chefes/`: três atlas animados de titãs, com a mesma disposição de 16 frames e tamanho de renderização cinco vezes maior.
 
 Cada atlas tem quatro colunas e quatro linhas. As duas primeiras linhas formam oito frames de caminhada. A terceira tem quatro frames de ataque, com contato/disparo no terceiro. A quarta tem quatro frames de morte. O empacotamento mantém uma escala comum por personagem e uma linha de apoio em 240/256 da altura de cada célula, preservando os acessórios e a transparência. A configuração consumida pelo renderer fica em `sprites.mjs`.
 
 O elenco aprovado é o da esquerda. As tropas da direita mantêm seus atlas cartoon verdes e amarelos existentes, com os mesmos atributos de combate por papel. As construções recebem a nova arte em ambas as facções; os nomes satíricos da direita são preservados.
+
+As cenas dos talentos foram geradas com a ferramenta nativa `image_gen`, seguindo apenas a coluna A da comparação aprovada. Prompts completos e arquivos finais estão em `talentos-cartoon-a.json`. As imagens ocupam o interior recortado da moldura do nó; o nível usa um pequeno fundo escuro para manter o contraste.
+
+Os chefes são Mamãe Falei (fase 10), Pablo Marçal (fase 20) e Jair Bolsonaro (fase 30). Prompts e arquivos estão em `chefes-2026-12.json`.
