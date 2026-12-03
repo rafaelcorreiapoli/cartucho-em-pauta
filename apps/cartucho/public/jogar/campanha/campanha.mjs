@@ -101,19 +101,19 @@ function syncPlacementPreview(current) {
   const active = selected && !titleOpen && state.status === 'battle' && !menu.open && !tree.open &&
     state.plots[slot] === null && state.gold >= constructionCost(state, selected);
   const result = active ? placementPreview(state, slot, selected, current) : null;
-  const label = byId('synergy-preview');
-  const message = result
-    ? (result.total >= 0 ? '+' : '−') + Math.abs(result.total) + (Math.abs(result.total) === 1 ? ' recruta extra por ciclo' : ' recrutas extras por ciclo')
-    : '';
-  if (label.textContent !== message) label.textContent = message;
+  const changes = [];
   for (const [index, button] of plots.entries()) {
     const gain = result?.gains[index] ?? 0;
     button.classList.toggle('gains-recruits', gain > 0);
     button.classList.toggle('loses-recruits', gain < 0);
-    button.classList.toggle('is-preview-slot', Boolean(result && index === slot));
-    const badge = gain || (result && index === slot) ? (gain >= 0 ? '+' : '−') + Math.abs(gain) : '';
+    const delta = gain > 0 ? '+' + gain : String(gain);
+    const badge = gain ? '[' + delta + ']' : '';
     if (button.dataset.recruitDelta !== badge) button.dataset.recruitDelta = badge;
+    if (gain) changes.push('Lote ' + (index + 1) + ', ' + delta + ' por ciclo.');
   }
+  const announcement = byId('synergy-preview');
+  const message = changes.join(' ');
+  if (announcement.textContent !== message) announcement.textContent = message;
 }
 
 function syncPreview() {
@@ -634,7 +634,6 @@ function sync() {
     button.title = buildingName(state.faction, kind) + ' · ' + unitName(state.faction, kind) +
       ' · ' + recruits + ' por ciclo global · ' + detail;
   }
-  byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
   if (!playing) {
     selected = null;
     touchPreviewSlot = undefined;
