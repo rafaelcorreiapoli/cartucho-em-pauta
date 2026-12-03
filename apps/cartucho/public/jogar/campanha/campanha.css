@@ -758,3 +758,61 @@ img { -webkit-user-drag: none; }
   pointer-events: none;
 }
 .plot.loses-recruits::after { color: #ffb49e; }
+
+#soul-reward {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid #bde4be;
+  border-radius: 18px;
+  background: #122b27;
+  color: #efffed;
+  box-shadow: 0 0 72px #8cebb762, 0 24px 80px #0009;
+}
+#soul-reward::backdrop { background: #091713bc; backdrop-filter: blur(4px); }
+.soul-reward-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: .9rem;
+  padding: clamp(1.2rem, 5vw, 2.2rem);
+  text-align: center;
+}
+.soul-reward-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -60%;
+  background: radial-gradient(ellipse at 42% 35%, #75ebb36e, transparent 26%),
+    radial-gradient(ellipse at 64% 57%, #e8c65f52, transparent 24%),
+    repeating-conic-gradient(from 8deg, #b7ffb32a 0deg 8deg, transparent 14deg 31deg);
+  mask-image: radial-gradient(ellipse, #000 12%, transparent 63%);
+  animation: soul-light 12s linear infinite;
+}
+.soul-reward-card h2 {
+  font: 400 clamp(1.45rem, 6vw, 2rem)/1 'Lilita One', sans-serif;
+}
+.soul-reward-amount, .soul-reward-balance { display: grid; gap: .18rem; }
+.soul-reward-amount strong {
+  color: #ffec9e;
+  font: 400 clamp(3rem, 14vw, 5.2rem)/.95 'Lilita One', sans-serif;
+  text-shadow: 0 0 24px #e5c85db0, 0 4px 0 #574923;
+  animation: soul-gain-in .58s cubic-bezier(.18, .9, .35, 1.28) both;
+}
+.soul-reward-balance strong {
+  font-size: clamp(1.35rem, 6vw, 2rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.soul-reward-card button { margin-top: .25rem; }
+@keyframes soul-light { to { transform: rotate(1turn); } }
+@keyframes soul-gain-in {
+  from { opacity: 0; transform: translateY(.65rem) scale(.68); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soul-reward-card::before, .soul-reward-amount strong { animation: none; }
+}

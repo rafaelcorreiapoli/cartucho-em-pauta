@@ -315,7 +315,7 @@ function syncReport() {
   }
   if (nextPhase !== null && !titleOpen && !tree.open) openTree();
   if (shownStatus === state.status) return;
-  audio.play(state.status);
+  if (!soulReward.open) audio.play(state.status);
   shownStatus = state.status;
   byId('report').dataset.outcome = state.status;
   const summary = byId('report-summary');
@@ -397,6 +397,47 @@ byId('collisions').addEventListener('click', () => {
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
 const tree = byId('upgrade-tree');
 const treeExit = byId('tree-exit');
+const soulReward = byId('soul-reward');
+const soulNumbers = new Intl.NumberFormat('pt-BR');
+let soulCountFrame;
+
+soulReward.addEventListener('close', () => {
+  cancelAnimationFrame(soulCountFrame);
+  if (tree.open) treeExit.focus();
+});
+
+function celebrateSouls() {
+  if (!['intermission', 'victory'].includes(state.status) || state.soulRewardShown || !state.defeatedEnemies) return;
+
+  const total = state.souls;
+  const gained = Math.min(state.defeatedEnemies, total);
+  const previous = total - gained;
+  const formattedGain = soulNumbers.format(gained);
+  const formattedTotal = soulNumbers.format(total);
+  const balance = byId('soul-reward-total');
+  byId('soul-reward-title').textContent = state.status === 'victory' ? 'Campanha vencida!' : 'Setor defendido!';
+  byId('soul-reward-gain').textContent = '+' + formattedGain;
+  byId('soul-reward-summary').textContent = formattedGain + (gained === 1 ? ' alma obtida. ' : ' almas obtidas. ') +
+    'Total de almas: ' + formattedTotal + '.';
+  balance.textContent = reducedMotion.matches ? formattedTotal : soulNumbers.format(previous);
+  soulReward.showModal();
+  state.soulRewardShown = true;
+  saveCampaign(true);
+  audio.play('wave');
+
+  if (!reducedMotion.matches) {
+    const start = performance.now();
+    function count(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 1150));
+      const counted = previous + Math.floor(gained * (1 - (1 - progress) ** 3));
+      balance.textContent = soulNumbers.format(counted);
+      if (progress < 1) soulCountFrame = requestAnimationFrame(count);
+      else audio.play('levelup');
+    }
+    soulCountFrame = requestAnimationFrame(count);
+  }
+}
+
 const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key => {
   if (!buyUpgrade(state, key)) return;
   audio.unlock();
@@ -411,6 +452,7 @@ function openTree() {
   treeExit.textContent = nextPhase === null ? 'Voltar à campanha' : 'Fase ' + nextPhase;
   tree.showModal();
   upgrades.restoreScroll();
+  celebrateSouls();
 }
 
 tree.addEventListener('cancel', event => {
