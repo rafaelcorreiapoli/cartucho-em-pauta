@@ -34,7 +34,6 @@ function drawConnections(graph, overlay, levels, cards) {
   for (const [index, keys] of levels.entries()) {
     for (const key of keys) {
       for (const prerequisite of UPGRADES[key].requires) {
-        if (!levels[index - 1]?.includes(prerequisite)) continue;
         const source = cards.get(prerequisite).card;
         const from = source.getBoundingClientRect();
         const to = cards.get(key).card.getBoundingClientRect();
@@ -43,9 +42,16 @@ function drawConnections(graph, overlay, levels, cards) {
         const y1 = from.bottom - area.top;
         const y2 = to.top - area.top;
         const rowBottom = source.parentElement.getBoundingClientRect().bottom - area.top;
-        const mid = Math.round((rowBottom + y2) / 2);
         const path = document.createElementNS(svgNamespace, 'path');
-        path.setAttribute('d', `M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`);
+        if (levels[index - 1]?.includes(prerequisite)) {
+          const mid = Math.round((rowBottom + y2) / 2);
+          path.setAttribute('d', `M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`);
+        } else {
+          const start = rowBottom + 8;
+          const end = y2 - 8;
+          const side = x1 < x2 ? -5 : area.width + 5;
+          path.setAttribute('d', `M ${x1} ${y1} V ${start} H ${side} V ${end} H ${x2} V ${y2}`);
+        }
         connections.push(path);
       }
     }
@@ -150,6 +156,9 @@ export function createUpgradeTree(scroller, balance, purchase) {
     art.width = 48;
     art.height = 48;
     trigger.append(art);
+    const price = upgrade.cost.toLocaleString('pt-BR') + ' Almas';
+    const cost = element('span', 'tree-card-cost', price);
+    cost.id = 'talento-custo-' + key;
 
     const popover = element('section', 'tree-popover');
     popover.setAttribute('popover', 'auto');
@@ -159,39 +168,13 @@ export function createUpgradeTree(scroller, balance, purchase) {
     popover.setAttribute('aria-labelledby', heading.id);
     trigger.setAttribute('aria-controls', popover.id);
     popover.append(heading, element('p', 'tree-card-effect', upgrade.description));
-    card.append(trigger, popover);
-
-    const requirements = new Map();
-    if (upgrade.requires.length) {
-      const list = element('ul', 'tree-requirements');
-      list.setAttribute('aria-label', 'Pré-requisitos');
-      for (const parent of upgrade.requires) {
-        const prerequisite = UPGRADES[parent];
-        const text = prerequisite.name + (prerequisite.category === upgrade.category
-          ? '' : ' · ' + TALENT_CATEGORIES[prerequisite.category].name);
-        const item = element('li');
-        const link = element('a', '', text);
-        link.href = '#talento-' + parent;
-        link.addEventListener('click', event => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          const target = cards.get(parent);
-          target.card.scrollIntoView({ block: 'center', inline: 'center' });
-          target.trigger.focus({ preventScroll: true });
-          showPopover(target);
-        });
-        item.append(link);
-        list.append(item);
-        requirements.set(parent, link);
-      }
-      popover.append(list);
-    }
+    card.append(trigger, cost, popover);
 
     const status = element('p', 'tree-card-status');
     status.id = 'talento-status-' + key;
-    trigger.setAttribute('aria-describedby', status.id);
+    trigger.setAttribute('aria-describedby', cost.id + ' ' + status.id);
     popover.append(status);
-    const node = { card, trigger, popover, status, requirements };
+    const node = { card, trigger, popover, status };
     function followPointer(event) {
       if (event.pointerType === 'mouse') showPopover(node, { x: event.clientX, y: event.clientY });
     }
@@ -250,22 +233,17 @@ export function createUpgradeTree(scroller, balance, purchase) {
     },
     update(state) {
       balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
-      for (const [key, { card, trigger, status, requirements }] of cards) {
+      for (const [key, { card, trigger, status }] of cards) {
         const bought = state.upgrades.includes(key);
-        const missing = new Set(missingPrerequisites(state, key));
-        for (const [parent, link] of requirements) {
-          const met = !missing.has(parent);
-          link.classList.toggle('is-met', met);
-          link.setAttribute('aria-label', link.textContent + (met ? ', adquirido' : ', necessário'));
-        }
+        const missing = missingPrerequisites(state, key);
         const cost = UPGRADES[key].cost;
         let reason = '';
         if (bought) reason = 'Adquirida';
         else if (state.status === 'battle') reason = 'Disponível entre batalhas';
-        else if (missing.size) reason = 'Faltam pré-requisitos';
+        else if (missing.length) reason = 'Faltam pré-requisitos';
         else if (state.souls < cost) reason = 'Almas insuficientes';
-        const price = cost.toLocaleString('pt-BR') + ' Almas';
-        status.textContent = bought ? reason : [price, reason].filter(Boolean).join(' · ');
+        status.textContent = reason;
+        status.hidden = !reason;
         card.classList.toggle('is-bought', bought);
         card.classList.toggle('is-available', !reason);
         const name = UPGRADES[key].name;
