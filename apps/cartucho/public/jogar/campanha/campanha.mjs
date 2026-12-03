@@ -1,6 +1,6 @@
 import { buildingRole } from './catalogo.mjs';
 import { campaignRecord, restoreCampaign } from './progresso.mjs';
-import { BASE_X, BUILDINGS, FACTIONS, PHASES, buildingName, unitName, buildingUnlocked, constructionCost, productionInterval, advance, build, buildingUpgradeCost, buyUpgrade, startPhase, step, upgradeBuilding } from './defesa.mjs';
+import { BASE_X, BUILDINGS, FACTIONS, PHASES, buildingName, unitName, buildingUnlocked, constructionCost, productionInterval, placementBonuses, placementPreview, advance, build, buildingUpgradeCost, buyUpgrade, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeTree } from './arvore.mjs';
@@ -42,6 +42,7 @@ let state = loadCampaign();
 let savedCheckpoint;
 let lastSavedAt = -Infinity;
 let selected = null;
+let touchPreviewSlot;
 let pointer;
 let errorTimer;
 const preview = byId('construction-cursor');
@@ -93,6 +94,28 @@ function showConstructionError(message) {
   errorTimer = setTimeout(() => { constructionError.hidden = true; }, 2400);
 }
 
+function syncPlacementPreview(current) {
+  const keyboardSlot = document.activeElement?.matches('.plot:focus-visible')
+    ? document.activeElement.dataset.slot : undefined;
+  const slot = Number(touchPreviewSlot ?? keyboardSlot ?? pointer?.slot);
+  const active = selected && !titleOpen && state.status === 'battle' && !menu.open && !tree.open &&
+    state.plots[slot] === null && state.gold >= constructionCost(state, selected);
+  const result = active ? placementPreview(state, slot, selected, current) : null;
+  const label = byId('synergy-preview');
+  const message = result
+    ? (result.total >= 0 ? '+' : '−') + Math.abs(result.total) + (Math.abs(result.total) === 1 ? ' recruta extra por ciclo' : ' recrutas extras por ciclo')
+    : '';
+  if (label.textContent !== message) label.textContent = message;
+  for (const [index, button] of plots.entries()) {
+    const gain = result?.gains[index] ?? 0;
+    button.classList.toggle('gains-recruits', gain > 0);
+    button.classList.toggle('loses-recruits', gain < 0);
+    button.classList.toggle('is-preview-slot', Boolean(result && index === slot));
+    const badge = gain || (result && index === slot) ? (gain >= 0 ? '+' : '−') + Math.abs(gain) : '';
+    if (button.dataset.recruitDelta !== badge) button.dataset.recruitDelta = badge;
+  }
+}
+
 function syncPreview() {
   const active = selected && state.status === 'battle' && pointer &&
     !byId('battle-menu').open && !byId('upgrade-tree').open && !pointer.overChoice;
@@ -105,11 +128,17 @@ function syncPreview() {
 }
 
 document.addEventListener('pointermove', event => {
-  pointer = { x: event.clientX, y: event.clientY, overChoice: Boolean(event.target.closest('#buildings')) };
+  const slot = event.target.closest('.plot')?.dataset.slot;
+  const changedSlot = slot !== pointer?.slot;
+  pointer = { x: event.clientX, y: event.clientY, slot, overChoice: Boolean(event.target.closest('#buildings')) };
+  const leavingTouchPreview = event.pointerType === 'mouse' && touchPreviewSlot !== undefined;
+  if (leavingTouchPreview) touchPreviewSlot = undefined;
+  if (changedSlot || leavingTouchPreview) syncPlacementPreview();
   syncPreview();
 });
 document.documentElement.addEventListener('pointerleave', () => {
   pointer = undefined;
+  syncPlacementPreview();
   syncPreview();
 });
 window.addEventListener('blur', () => {
@@ -120,6 +149,7 @@ window.addEventListener('blur', () => {
 
 function cancelConstruction() {
   if (!selected) return;
+  touchPreviewSlot = undefined;
   selected = null;
   sync();
 }
@@ -148,6 +178,9 @@ document.addEventListener('contextmenu', event => {
 const plots = state.plots.map((_, slot) => {
   const button = document.createElement('button');
   button.className = 'plot';
+  button.dataset.slot = slot;
+  button.addEventListener('focus', () => syncPlacementPreview());
+  button.addEventListener('blur', () => queueMicrotask(() => syncPlacementPreview()));
   button.addEventListener('click', event => {
     if (state.status !== 'battle') return;
     let placed = false;
@@ -161,6 +194,12 @@ const plots = state.plots.map((_, slot) => {
         showConstructionError('Ouro insuficiente.');
         return;
       }
+      if (event.pointerType === 'touch' && touchPreviewSlot !== slot) {
+        touchPreviewSlot = slot;
+        syncPlacementPreview();
+        return;
+      }
+      touchPreviewSlot = undefined;
       if (build(state, slot, selected)) {
         placed = true;
         audio.play('build');
@@ -224,6 +263,7 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   price.textContent = building.cost;
   button.append(price);
   button.addEventListener('click', () => {
+    touchPreviewSlot = undefined;
     selected = kind;
     audio.play('select');
     sync();
@@ -503,6 +543,7 @@ function sync() {
     button.classList.toggle('is-affordable', gold >= cost);
     button.classList.toggle('is-unaffordable', gold < cost);
   }
+  const extra = placementBonuses(state.plots, state.upgrades);
   for (const [slot, button] of plots.entries()) {
     const plot = state.plots[slot];
     const kind = plot?.kind;
@@ -539,20 +580,25 @@ function sync() {
     button.classList.toggle('can-upgrade', playing && affordable);
     button.disabled = !playing || (!selected && !affordable);
     button.querySelector('.plot-level').textContent = 'Nv. ' + plot.level;
-    button.querySelector('.plot-production').textContent = '+' + plot.level;
-    button.querySelector('.plot-production').title = plot.level + ' soldados por ciclo';
+    const recruits = plot.level + extra[slot];
+    button.querySelector('.plot-production').textContent = '+' + recruits;
+    button.querySelector('.plot-production').title = recruits + ' soldados por ciclo';
     const badge = button.querySelector('.plot-price');
     badge.classList.toggle('max', cost === null);
     badge.textContent = cost === null ? 'Máx.' : cost;
     const detail = cost === null ? 'Nível máximo' : 'Evoluir por ' + cost + ' de ouro';
     button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + buildingName(state.faction, kind) + ', nível ' + plot.level +
-      ', ' + plot.level + ' por ciclo. ' + detail);
+      ', ' + recruits + ' por ciclo. ' + detail);
     button.title = buildingName(state.faction, kind) + ' · ' + unitName(state.faction, kind) +
-      ' · ' + plot.level + ' por ciclo global · ' + detail;
+      ' · ' + recruits + ' por ciclo global · ' + detail;
   }
   byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
-  if (!playing) selected = null;
+  if (!playing) {
+    selected = null;
+    touchPreviewSlot = undefined;
+  }
   syncPreview();
+  syncPlacementPreview(extra);
   syncReport();
   const reportSummary = byId('report-summary');
   if (reportSummary.children.length === 2) {

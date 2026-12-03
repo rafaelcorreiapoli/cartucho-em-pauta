@@ -52,6 +52,11 @@ export const UPGRADES = {
   emenda: { name: 'Tese bem defendida', description: '+35% de vida dos professores', cost: 240, unitKind: 'gabinete', unitHealth: 0.35, art: 'quartel', category: 'magic', x: 1619, y: 935, requires: ['gabinete'] },
   disciplina: { name: 'Questão de ordem', description: 'Ataques de todas as tropas 15% mais rápidos', cost: 3000, attackSpeed: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2590, requires: ['companhia'] },
   mutirao: { name: 'Mutirão de domingo', description: 'Construções custam 15% menos ouro', cost: 2000, constructionDiscount: 0.15, art: 'garagem', category: 'mobilizacao', x: -280, y: 2590, requires: ['corredores'] },
+  diretoriosVizinhos: { name: 'Diretórios em rede', description: 'Cada Diretório com outro Diretório em um dos quatro lados recruta +1 por ciclo. Limite de +1 por Diretório.', cost: 25, talentArt: 'faixa', category: 'mobilizacao', requires: [] },
+  arqueirosProtegidos: { name: 'Linha de cobertura', description: 'A Casa de Cultura recruta +1 arqueiro por ciclo com uma construção de corpo a corpo no lote à direita.', cost: 100, talentArt: 'preciso', category: 'ranged', requires: ['auditorio'] },
+  sindicatosAlinhados: { name: 'Fileira sindical', description: 'Cada Sede do Sindicato com outra Sede imediatamente acima ou abaixo recruta +1 por ciclo. Limite de +1 por Sede.', cost: 75, talentArt: 'colete', category: 'melee', requires: ['organizacao'] },
+  humanasDiversas: { name: 'Troca de saberes', description: 'O Departamento de Humanas recruta +1 professor por ciclo quando seus quatro lados incluem vizinhos de pelo menos dois tipos diferentes.', cost: 250, talentArt: 'emenda', category: 'magic', requires: ['gabinete'] },
+
 
 };
 
@@ -348,11 +353,42 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
   }
 }
 
+export function placementBonuses(plots, upgrades) {
+  return plots.map((plot, slot) => {
+    const column = slot % 3;
+    const above = plots[slot - 3]?.kind;
+    const below = plots[slot + 3]?.kind;
+    const left = column > 0 ? plots[slot - 1]?.kind : undefined;
+    const right = column < 2 ? plots[slot + 1]?.kind : undefined;
+    const neighbors = [above, below, left, right];
+
+    switch (plot?.kind) {
+      case 'quartel':
+        return Number(upgrades.includes('diretoriosVizinhos') && neighbors.includes('quartel'));
+      case 'vigia':
+        return Number(upgrades.includes('arqueirosProtegidos') && UNITS[right]?.lineage === 'melee');
+      case 'escudo':
+        return Number(upgrades.includes('sindicatosAlinhados') && (above === 'escudo' || below === 'escudo'));
+      case 'gabinete':
+        return Number(upgrades.includes('humanasDiversas') && new Set(neighbors.filter(Boolean)).size >= 2);
+      default:
+        return 0;
+    }
+  });
+}
+
+export function placementPreview(state, slot, kind, current = placementBonuses(state.plots, state.upgrades)) {
+  const plots = state.plots.with(slot, { kind, level: 1 });
+  const gains = placementBonuses(plots, state.upgrades).map((bonus, index) => bonus - current[index]);
+  return { gains, total: gains.reduce((sum, gain) => sum + gain, 0) };
+}
+
 function recruit(state) {
   const { bonuses } = state;
+  const extra = placementBonuses(state.plots, state.upgrades);
   for (const [slot, plot] of state.plots.entries()) {
     if (!plot) continue;
-    const recruits = Math.min(plot.level, 100 - state.allies.length);
+    const recruits = Math.min(plot.level + extra[slot], 100 - state.allies.length);
     for (let index = 0; index < recruits; index++) {
       const ally = unit(state, troopStats(state.faction, plot.kind), plot.kind, BASE_X + 18 + (slot % 3) * 28);
       ally.y = 179 + Math.floor(slot / 3) * 29 + (index - (recruits - 1) / 2) * 10;

@@ -4,7 +4,8 @@ const scrollKey = 'base-aliada-tree-scroll';
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
 export function talentIcon(key) {
-  return (UPGRADES[key].icon ?? 'talentos-a/' + key) + '.webp';
+  const { icon, talentArt } = UPGRADES[key];
+  return (icon ?? 'talentos-a/' + (talentArt ?? key)) + '.webp';
 }
 
 export function branchLevels(category) {
