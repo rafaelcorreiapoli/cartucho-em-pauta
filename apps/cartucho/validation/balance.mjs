@@ -4,11 +4,11 @@ import { startPhase, step, build, upgradeBuilding, buyUpgrade, advance, BUILDING
 const strategies = {
   mixed: {
     composition: ['quartel', 'vigia', 'quartel', 'vigia', 'garagem', 'escudo', 'rede', 'gabinete', 'movimento'],
-    talents: ['treino','vanguarda','auditorio','logistica','organizacao','faixa','preciso','elite','rede','colete','reserva','depositos','saude','volume','rua','gabinete','abrigo','bastiao','convocacao','receita','viral','buzina','emenda','companhia','disciplina'],
+    talents: ['treino','organizacao','vanguarda','rua','auditorio','logistica','faixa','rede','preciso','colete','volume','reserva','depositos','saude','gabinete','elite','abrigo','bastiao','convocacao','receita','viral','buzina','emenda','companhia','disciplina'],
   },
   frontline: {
     composition: ['quartel', 'quartel', 'escudo', 'movimento'],
-    talents: ['treino', 'organizacao', 'faixa', 'vanguarda', 'colete', 'logistica', 'abrigo', 'reserva', 'depositos', 'rua', 'buzina', 'auditorio', 'volume', 'saude', 'rede', 'gabinete', 'elite', 'companhia', 'disciplina'],
+    talents: ['treino', 'organizacao', 'faixa', 'vanguarda', 'colete', 'logistica', 'abrigo', 'reserva', 'depositos', 'rua', 'buzina', 'auditorio', 'rede', 'volume', 'saude', 'gabinete', 'elite', 'companhia', 'disciplina'],
   },
 };
 
@@ -26,7 +26,7 @@ export function simulateCampaign(strategy = 'mixed', { idle = false, collisions 
     for (let tick = 0; tick < 12000 && state.status === 'battle'; tick++) {
       if (!idle && tick % 10 === 0) {
         const baseComposition = strategy === 'mixed' && !state.upgrades.includes('auditorio')
-          ? ['quartel', 'quartel', 'quartel', 'quartel', 'garagem'] : plan.composition;
+          ? ['quartel', 'quartel', 'escudo', 'movimento'] : plan.composition;
         const composition = baseComposition.filter(kind =>
           !BUILDINGS[kind].requires || state.upgrades.includes(BUILDINGS[kind].requires));
         const active = state.plots.filter(Boolean);
