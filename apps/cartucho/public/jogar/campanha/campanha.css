@@ -555,8 +555,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
 .buildings button { width: clamp(80px, 8.3vw, 120px); padding: .45rem .3rem; }
 .buildings .building-art { width: 62px; height: 50px; }
 .building-name { min-height: 2.1em; display: grid; align-items: center; font-size: .85rem; line-height: 1.05; }
-.buildings .is-locked .building-art { filter: grayscale(1); opacity: .45; }
-.buildings .is-locked small::before { display: none; }
 
 body {
   -webkit-user-select: none;
@@ -680,3 +678,14 @@ img { -webkit-user-drag: none; }
 .battle-speed { padding: 2px; gap: 2px; pointer-events: auto; }
 .battle-speed button { min-width: 2rem; min-height: 34px; border: 0; border-radius: 4px; background: #344b32; color: #ffe8b1; font: 1rem 'Lilita One', sans-serif; }
 .battle-speed button[aria-pressed="true"] { background: #dbb460; color: #30271a; }
+
+.buildings button { position: relative; }
+.build-shortcut { position: absolute; top: 4px; left: 5px; }
+.build-shortcut, .battle-speed kbd {
+  padding: 0 .23rem;
+  border-radius: 3px;
+  background: #18251c;
+  color: #ffe8b1;
+  font: 700 .72rem 'Nunito Sans', sans-serif;
+}
+.battle-speed button { padding-inline: .3rem; }

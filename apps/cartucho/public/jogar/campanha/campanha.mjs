@@ -124,6 +124,16 @@ function cancelConstruction() {
 }
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') cancelConstruction();
+  if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target.closest?.('input, textarea, select, [contenteditable]') ||
+      titleOpen || menu.open || tree.open || state.status !== 'battle') return;
+
+  const speed = ['q', 'w', 'e'].indexOf(event.key.toLowerCase());
+  const control = speed >= 0 ? speedButtons[speed] :
+    /^[1-7]$/.test(event.key) ? availableChoices[Number(event.key) - 1]?.[1] : null;
+  if (!control || control.disabled) return;
+  event.preventDefault();
+  control.click();
 });
 document.addEventListener('keyup', event => {
   if (event.key === 'Shift') cancelConstruction();
@@ -212,9 +222,13 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
     audio.play('select');
     sync();
   });
-  byId('buildings').append(button);
+  const shortcut = document.createElement('kbd');
+  shortcut.className = 'build-shortcut';
+  button.append(shortcut);
   return [kind, button];
 });
+
+let availableChoices = [];
 
 function reportAction(title, action) {
   const button = document.createElement('button');
@@ -519,21 +533,30 @@ function sync() {
     byId('wave-track').replaceChildren(...segments);
   }
 
-  for (const [kind, button] of choices) {
+  const unlockedChoices = choices.filter(([kind]) => buildingUnlocked(state, kind));
+  if (unlockedChoices.length !== availableChoices.length ||
+      unlockedChoices.some((choice, index) => choice !== availableChoices[index])) {
+    availableChoices = unlockedChoices;
+    byId('buildings').replaceChildren(...availableChoices.map(([, button]) => button));
+    availableChoices.forEach(([, button], index) => {
+      const key = String(index + 1);
+      button.querySelector('kbd').textContent = key;
+      button.setAttribute('aria-keyshortcuts', key);
+    });
+  }
+
+  for (const [kind, button] of availableChoices) {
     const cost = constructionCost(state, kind);
-    const unlocked = buildingUnlocked(state, kind);
     const name = buildingName(state.faction, kind);
-    const requires = BUILDINGS[kind].requires;
-    button.disabled = !playing || !unlocked || gold < cost;
+    button.disabled = !playing || gold < cost;
     button.setAttribute('aria-pressed', String(kind === selected));
     button.setAttribute('aria-label', name + ', ' + cost + ' de ouro');
     button.querySelector('.building-name').textContent = name;
-    button.querySelector('small').textContent = unlocked ? cost : 'Bloqueado';
+    button.querySelector('small').textContent = cost;
     button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + BUILDINGS[kind].role +
-      (unlocked ? ' · ' + cost + ' de ouro' : ' · Requer ' + UPGRADES[requires].name);
-    button.classList.toggle('is-affordable', unlocked && gold >= cost);
-    button.classList.toggle('is-unaffordable', !unlocked || gold < cost);
-    button.classList.toggle('is-locked', !unlocked);
+      ' · ' + cost + ' de ouro';
+    button.classList.toggle('is-affordable', gold >= cost);
+    button.classList.toggle('is-unaffordable', gold < cost);
   }
   for (const [slot, button] of plots.entries()) {
     const plot = state.plots[slot];

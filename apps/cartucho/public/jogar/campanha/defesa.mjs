@@ -42,7 +42,7 @@ export const UPGRADES = {
   gabinete: { name: 'Cátedra de resistência', description: 'Libera o Departamento de Humanas e seus professores', cost: 2500, unlock: 'gabinete', art: 'quartel', category: 'magic', x: 1308, y: 755, requires: ['volume'] },
   faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 45, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', category: 'melee', x: -1448, y: -513, requires: ['organizacao'] },
   auditorio: { name: 'Arquearia', description: 'Libera a Casa de Cultura Indígena e os arqueiros', cost: 300, unlock: 'vigia', art: 'vigia', category: 'ranged', x: 996, y: -575, requires: [] },
-  volume: { name: 'Bênção da comunidade', description: '+25% de dano dos pastores', cost: 35, unitKind: 'garagem', unitDamage: 0.25, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
+  volume: { name: 'Bênção da comunidade', description: 'Libera a Paróquia Popular e dá +25% de dano aos pastores', cost: 35, unlock: 'garagem', unitKind: 'garagem', unitDamage: 0.25, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
   colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 100, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', category: 'melee', x: -1168, y: -997, requires: ['organizacao'] },
   receita: { name: 'Mãos que acolhem', description: '+40% de cura dos pastores', cost: 120, unitKind: 'garagem', unitHeal: 0.4, art: 'vigia', category: 'suporte', x: -1308, y: 755, requires: ['saude'] },
   viral: { name: 'Pedrada certeira', description: '+25% de dano do Black Bloc', cost: 1800, unitKind: 'rede', unitDamage: 0.25, art: 'vigia', category: 'ranged', x: 1619, y: -935, requires: ['rede'] },

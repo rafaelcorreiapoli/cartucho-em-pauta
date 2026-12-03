@@ -116,6 +116,8 @@ test('political factions retain equivalent stats and their selection survives re
 test('the parish recruits pastors and healing lands on the blessing frame', () => {
   const phase = startPhase(0, [], 1000);
   phase.gold = 500;
+  assert.equal(build(phase, 1, 'garagem'), false);
+  assert.equal(buyUpgrade(phase, 'volume'), true);
   assert.equal(build(phase, 1, 'garagem'), true);
   assert.equal(buyUpgrade(phase, 'saude'), true);
   phase.status = 'battle';
