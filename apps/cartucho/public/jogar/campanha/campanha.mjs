@@ -29,7 +29,11 @@ const labels = Object.fromEntries([
 const saveKey = 'base-aliada-campanha-v1';
 let state = loadCampaign();
 let savedCheckpoint;
-let selected = 'quartel';
+let selected = null;
+let pointer;
+let errorTimer;
+const preview = byId('construction-cursor');
+const constructionError = byId('construction-error');
 let shownStatus;
 let previousTime;
 let accumulator = 0;
@@ -80,12 +84,69 @@ const sprites = {
   enemy: image('right-animation-packed.webp'),
 };
 
+function showConstructionError(message) {
+  clearTimeout(errorTimer);
+  constructionError.textContent = message;
+  constructionError.hidden = false;
+  errorTimer = setTimeout(() => { constructionError.hidden = true; }, 2400);
+}
+
+function syncPreview() {
+  const active = selected && state.status === 'battle' && pointer &&
+    !byId('battle-menu').open && !byId('upgrade-tree').open && !pointer.overChoice;
+  preview.hidden = !active;
+  if (!active) return;
+  const src = './arte/' + selected + '.webp';
+  if (preview.getAttribute('src') !== src) preview.src = src;
+  preview.style.left = pointer.x + 'px';
+  preview.style.top = pointer.y + 'px';
+}
+
+document.addEventListener('pointermove', event => {
+  pointer = { x: event.clientX, y: event.clientY, overChoice: Boolean(event.target.closest('#buildings')) };
+  syncPreview();
+});
+document.documentElement.addEventListener('pointerleave', () => {
+  pointer = undefined;
+  syncPreview();
+});
+window.addEventListener('blur', () => {
+  pointer = undefined;
+  syncPreview();
+});
+
+function cancelConstruction() {
+  if (!selected) return;
+  selected = null;
+  sync();
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') cancelConstruction();
+});
+document.addEventListener('contextmenu', event => {
+  if (!selected) return;
+  event.preventDefault();
+  cancelConstruction();
+});
+
 const plots = state.plots.map((_, slot) => {
   const button = document.createElement('button');
   button.className = 'plot';
   button.addEventListener('click', () => {
-    const changed = state.plots[slot] ? upgradeBuilding(state, slot) : build(state, slot, selected);
-    if (changed) audio.play('build');
+    if (state.status !== 'battle') return;
+    if (selected) {
+      if (state.plots[slot]) {
+        showConstructionError('Este lote já está ocupado.');
+        return;
+      }
+      if (state.gold < BUILDINGS[selected].cost) {
+        showConstructionError('Ouro insuficiente.');
+        return;
+      }
+      if (build(state, slot, selected)) audio.play('build');
+    } else if (upgradeBuilding(state, slot)) {
+      audio.play('build');
+    }
     sync();
   });
   byId('plots').append(button);
@@ -121,6 +182,7 @@ function reportAction(title, action) {
   button.addEventListener('click', () => {
     audio.unlock();
     effects.reset();
+    selected = null;
     action();
     sync();
     if (state.status === 'battle') choices[0][1].focus();
@@ -271,14 +333,12 @@ function sync() {
     });
     byId('wave-track').replaceChildren(...segments);
   }
-  labels.instructions.textContent = playing
-    ? gold < BUILDINGS[selected].cost
-      ? 'Ouro insuficiente para construir: ' + BUILDINGS[selected].name + '.'
-      : 'Escolha um lote livre para ' + BUILDINGS[selected].name + '.'
-    : 'Escolha um prédio e depois um lote livre.';
+  labels.instructions.textContent = selected
+    ? 'Clique num lote para construir ' + BUILDINGS[selected].name + '. Esc cancela.'
+    : 'Selecione uma construção no campo ou clique num prédio para evoluir.';
 
   for (const [kind, button] of choices) {
-    button.disabled = !playing;
+    button.disabled = !playing || gold < BUILDINGS[kind].cost;
     button.setAttribute('aria-pressed', String(kind === selected));
     button.classList.toggle('is-affordable', gold >= BUILDINGS[kind].cost);
     button.classList.toggle('is-unaffordable', gold < BUILDINGS[kind].cost);
@@ -310,14 +370,15 @@ function sync() {
     }
     if (!plot) {
       button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': Livre');
-      button.disabled = !playing || gold < BUILDINGS[selected].cost;
+      button.disabled = !playing || !selected;
+      button.classList.toggle('is-build-target', playing && Boolean(selected));
       continue;
     }
     const cost = buildingUpgradeCost(plot);
     const affordable = cost !== null && gold >= cost;
     const building = BUILDINGS[kind];
     button.classList.toggle('can-upgrade', playing && affordable);
-    button.disabled = !playing || !affordable;
+    button.disabled = !playing || (!selected && !affordable);
     button.querySelector('.plot-level').textContent = 'Nv. ' + plot.level;
     button.querySelector('.plot-production').textContent = '+' + plot.level;
     button.querySelector('.plot-production').title = plot.level + ' soldados por ciclo';
@@ -334,6 +395,8 @@ function sync() {
     button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
   }
   byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
+  if (!playing) selected = null;
+  syncPreview();
   syncReport();
   saveCampaign();
 }

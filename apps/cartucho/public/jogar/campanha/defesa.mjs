@@ -69,7 +69,7 @@ export function startPhase(phase = 0, upgrades = [], souls = 0) {
   return {
     phase, upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold,
-    plots: Array.from({ length: 12 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: 0 } : null),
+    plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: 0 } : null),
     wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
     allies: [], enemies: [], elapsed: 0, nextId: 0,
   };
