@@ -384,7 +384,8 @@ treeExit.form.addEventListener('submit', event => {
   state = advance(state);
   tree.close();
   effects.reset();
-  cancelConstruction();
+  selected = null;
+  sync();
   byId('report-actions').querySelector('button').focus();
 });
 
