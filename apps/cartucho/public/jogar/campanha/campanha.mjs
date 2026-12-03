@@ -1,0 +1,205 @@
+import { BASE_X, BUILDINGS, PHASES, UPGRADES, advance, build, startPhase, step } from './defesa.mjs';
+
+const byId = id => document.getElementById(id);
+const canvas = document.querySelector('canvas');
+const context = canvas.getContext('2d');
+const labels = Object.fromEntries([
+  'health', 'health-bar', 'supplies', 'phase', 'phase-name', 'wave', 'instructions',
+].map(id => [id, byId(id)]));
+const marks = { quartel: '▥', vigia: '▲', garagem: '◆' };
+let state = startPhase();
+let selected = 'quartel';
+let shownStatus;
+let previousTime;
+let accumulator = 0;
+
+function image(file) {
+  const result = new Image();
+  result.src = './arte/' + file;
+  return result;
+}
+
+const sprites = {
+  ally: image('left-animation-packed.webp'),
+  enemy: image('right-animation-packed.webp'),
+};
+
+const plots = state.plots.map((_, slot) => {
+  const button = document.createElement('button');
+  button.className = 'plot';
+  button.addEventListener('click', () => {
+    build(state, slot, selected);
+    sync();
+  });
+  byId('plots').append(button);
+  return button;
+});
+
+const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
+  const button = document.createElement('button');
+  button.title = building.role;
+  button.textContent = building.name;
+  const price = document.createElement('small');
+  price.textContent = building.cost + ' suprimentos';
+  button.append(price);
+  button.addEventListener('click', () => {
+    selected = kind;
+    sync();
+  });
+  byId('buildings').append(button);
+  return [kind, button];
+});
+
+function reportAction(title, description, action) {
+  const button = document.createElement('button');
+  button.textContent = title;
+  if (description) {
+    const detail = document.createElement('small');
+    detail.textContent = description;
+    button.append(detail);
+  }
+  button.addEventListener('click', () => {
+    action();
+    sync();
+    if (state.status === 'battle') choices[0][1].focus();
+  });
+  byId('report-actions').append(button);
+}
+
+function syncReport() {
+  if (shownStatus === state.status) return;
+  shownStatus = state.status;
+  byId('report').hidden = state.status === 'battle';
+  byId('report-actions').replaceChildren();
+  const title = byId('report-title');
+  const body = byId('report-text');
+  switch (state.status) {
+    case 'ready':
+      title.textContent = PHASES[state.phase].name;
+      body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Segure a base até repelir a última horda.';
+      reportAction('Iniciar defesa', '', () => { state.status = 'battle'; });
+      break;
+    case 'intermission':
+      title.textContent = 'Setor defendido';
+      body.textContent = 'Escolha uma melhoria permanente. A próxima fase começa com a base reparada e um novo quartel.';
+      for (const [key, upgrade] of Object.entries(UPGRADES)) {
+        reportAction(upgrade.name, upgrade.description, () => {
+          state = advance(state, key);
+          state.status = 'battle';
+        });
+      }
+      break;
+    case 'defeat':
+      title.textContent = 'A base caiu';
+      body.textContent = 'Tente outra composição. As melhorias das fases anteriores continuam valendo.';
+      reportAction('Tentar de novo', '', () => {
+        state = startPhase(state.phase, state.upgrades);
+        state.status = 'battle';
+      });
+      break;
+    case 'victory':
+      title.textContent = 'Base defendida';
+      body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
+      reportAction('Jogar novamente', '', () => { state = startPhase(); });
+      break;
+  }
+  if (state.status !== 'ready' && state.status !== 'battle') {
+    byId('report-actions').firstElementChild.focus();
+  }
+}
+
+function sync() {
+  const phase = PHASES[state.phase];
+  const playing = state.status === 'battle';
+  const supplies = Math.floor(state.supplies);
+  labels.health.textContent = state.hp + ' / ' + state.maxHp;
+  labels['health-bar'].max = state.maxHp;
+  labels['health-bar'].value = state.hp;
+  labels.supplies.textContent = supplies;
+  labels.phase.textContent = 'Fase ' + (state.phase + 1) + ' / ' + PHASES.length;
+  labels['phase-name'].textContent = phase.name;
+  const waiting = playing && !state.queue.length && !state.enemies.length;
+  const waveLabel = waiting
+    ? 'Horda ' + (state.wave + 2) + ' em ' + Math.ceil(state.nextWave) + ' s'
+    : state.wave < 0 ? phase.waves.length + ' hordas' : 'Horda ' + (state.wave + 1) + ' / ' + phase.waves.length;
+  if (labels.wave.textContent !== waveLabel) labels.wave.textContent = waveLabel;
+  labels.instructions.textContent = playing
+    ? supplies < BUILDINGS[selected].cost
+      ? 'Suprimentos insuficientes para ' + BUILDINGS[selected].name + '.'
+      : 'Escolha um lote livre para ' + BUILDINGS[selected].name + '.'
+    : 'Escolha um prédio e depois um lote livre.';
+
+  for (const [kind, button] of choices) {
+    button.disabled = !playing;
+    button.setAttribute('aria-pressed', String(kind === selected));
+  }
+  for (const [slot, button] of plots.entries()) {
+    const kind = state.plots[slot]?.kind;
+    if (button.dataset.kind !== (kind ?? '')) {
+      button.dataset.kind = kind ?? '';
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = kind ? marks[kind] : '+';
+      const name = kind ? BUILDINGS[kind].name : 'Livre';
+      button.replaceChildren(icon, name);
+      button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + name);
+      button.classList.toggle('is-built', Boolean(kind));
+    }
+    button.disabled = !playing || Boolean(kind) || supplies < BUILDINGS[selected].cost;
+  }
+  syncReport();
+}
+
+function drawUnit(unit, enemy, y) {
+  const atlas = enemy ? sprites.enemy : sprites.ally;
+  const frame = unit.swing ? 4 + Number(unit.swing < 0.12) : Math.floor(state.elapsed * 7 + unit.id) % 4;
+  const row = unit.kind === 'vigia' ? 1 : ['garagem', 'heavy'].includes(unit.kind) ? 2 : 0;
+  const size = row === 2 ? 66 : 55;
+  context.fillStyle = enemy ? '#723d32aa' : '#3d633fbb';
+  context.beginPath();
+  context.ellipse(unit.x, y - 4, size / 4, 5, 0, 0, Math.PI * 2);
+  context.fill();
+  if (atlas.complete && atlas.naturalWidth) {
+    context.save();
+    context.translate(unit.x, y);
+    context.scale(unit.direction ?? (enemy ? -1 : 1), 1);
+    context.drawImage(atlas, frame * 240, row * 256, 240, 256, -size / 2, -size, size, size);
+    context.restore();
+  }
+  if (unit.swing) {
+    context.fillStyle = enemy ? '#e99574' : '#ffdc8c';
+    context.fillRect(unit.x + (unit.direction > 0 ? 13 : -21), y - 22, 8, 2);
+  }
+}
+
+function draw() {
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#d1d0a44a';
+  context.fillRect(BASE_X - 15, 147, 12, 195);
+  context.fillStyle = '#e7dab3';
+  for (let y = 151; y < 342; y += 16) context.fillRect(BASE_X - 16, y, 16, 5);
+  const visible = [
+    ...state.allies.map(unit => ({ unit, enemy: false })),
+    ...state.enemies.map(unit => ({ unit, enemy: true })),
+  ];
+  for (const entry of visible) entry.y = 213 + ((entry.unit.id * 61) % 102);
+  visible.sort((first, second) => first.y - second.y);
+  for (const { unit, enemy, y } of visible) drawUnit(unit, enemy, y);
+}
+
+function frame(now) {
+  accumulator += previousTime === undefined ? 0 : Math.min((now - previousTime) / 1000, 0.15);
+  previousTime = now;
+  if (accumulator >= 0.05) {
+    do {
+      step(state, 0.05);
+      accumulator -= 0.05;
+    } while (accumulator >= 0.05);
+    sync();
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+sync();
+requestAnimationFrame(frame);

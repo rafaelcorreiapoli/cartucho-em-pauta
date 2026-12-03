@@ -3,12 +3,16 @@ on:
   pull_request:
     paths:
       - 'apps/cartucho/**'
+      - 'apps/brwars/apps/web/public/assets/maps/deserto-field-v2.webp'
+      - 'apps/brwars/apps/web/public/assets/*-animation-packed.webp'
       - 'packages/personagens/**'
       - '.github/workflows/cartucho.yml'
   push:
     branches: [main]
     paths:
       - 'apps/cartucho/**'
+      - 'apps/brwars/apps/web/public/assets/maps/deserto-field-v2.webp'
+      - 'apps/brwars/apps/web/public/assets/*-animation-packed.webp'
       - 'packages/personagens/**'
       - '.github/workflows/cartucho.yml'
   workflow_dispatch:

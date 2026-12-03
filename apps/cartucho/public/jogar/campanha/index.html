@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campanha solo | Base Aliada</title>
+  <link rel="stylesheet" href="./campanha.css">
+  <script type="module" src="./campanha.mjs"></script>
+</head>
+<body>
+  <main class="operation">
+    <aside aria-label="Guarnição">
+      <header>
+        <span class="label">Campanha solo</span>
+        <h1>Base Aliada</h1>
+      </header>
+      <div class="meters">
+        <div class="stat"><span>Integridade da base</span><strong id="health"></strong></div>
+        <progress id="health-bar" aria-label="Integridade da base"></progress>
+        <div class="stat"><span>Suprimentos</span><strong id="supplies"></strong></div>
+      </div>
+      <h2>Construções</h2>
+      <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
+      <p id="instructions">Escolha um prédio e depois um lote livre.</p>
+    </aside>
+    <section class="front" aria-label="Campo de batalha">
+      <header class="front-header">
+        <div>
+          <span class="label" id="phase"></span>
+          <h2 id="phase-name"></h2>
+        </div>
+        <p id="wave" aria-live="polite"></p>
+      </header>
+      <div class="field">
+        <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>
+        <div class="field-key"><span>Base aliada</span><span>Entrada da horda</span></div>
+        <div id="buildings" class="buildings" role="group" aria-label="Tipos de construção"></div>
+        <div class="report" id="report" hidden>
+          <div class="report-card">
+            <h2 id="report-title"></h2>
+            <p id="report-text"></p>
+            <div class="report-actions" id="report-actions"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
