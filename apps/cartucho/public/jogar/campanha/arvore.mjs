@@ -266,6 +266,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
         const price = cost.toLocaleString('pt-BR') + ' Almas';
         status.textContent = bought ? reason : [price, reason].filter(Boolean).join(' · ');
         card.classList.toggle('is-bought', bought);
+        card.classList.toggle('is-available', !reason);
         const name = UPGRADES[key].name;
         trigger.setAttribute('aria-label', bought ? name + ', adquirida' : reason ? name : 'Comprar ' + name);
       }
