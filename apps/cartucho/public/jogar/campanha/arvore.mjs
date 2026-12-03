@@ -92,7 +92,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
         context.drawImage(art, x - 36, y - 37, 72, 72);
         context.globalAlpha = 1;
       }
-      context.font = 'bold 12px system-ui';
+      context.font = "400 14px 'Lilita One'";
       context.textAlign = 'left';
       context.fillStyle = '#eff1d9';
       context.fillText(purchased ? '1/1' : '0/1', x - 35, y - 22);
@@ -108,10 +108,10 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       context.fill();
       context.strokeStyle = '#d5bc77';
       context.stroke();
-      context.font = 'bold 16px system-ui';
+      context.font = "400 19px 'Lilita One'";
       context.fillStyle = '#fff5d4';
       context.fillText(purchased ? '✓' : node.cost, x, y + 60);
-      context.font = '650 13px system-ui';
+      context.font = "800 14px 'Nunito Sans'";
       context.lineWidth = 4;
       context.strokeStyle = '#142017';
       context.fillStyle = locked ? '#bcc6ba' : '#fff0ca';
@@ -120,6 +120,8 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       context.restore();
     }
   }
+
+  document.fonts.ready.then(draw);
 
   for (const [, node] of entries) {
     if (images.has(node.art)) continue;

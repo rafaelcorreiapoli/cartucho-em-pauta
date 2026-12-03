@@ -145,7 +145,7 @@ export function createBattleEffects(context, audio, baseX) {
         context.arc(x - 10, y - 5, 6, 0, Math.PI * 2);
         context.fill();
         context.stroke();
-        context.font = 'bold 16px system-ui';
+        context.font = "400 19px 'Lilita One'";
         context.lineWidth = 3;
         context.strokeText('+' + gold, x, y);
         context.fillText('+' + gold, x, y);

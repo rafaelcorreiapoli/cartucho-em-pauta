@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Campanha solo | Base Aliada</title>
+  <link rel="preload" href="./arte/fonts/lilita-one.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./campanha.css">
   <script type="module" src="./campanha.mjs"></script>
 </head>
@@ -42,8 +43,10 @@
         <div id="buildings" class="buildings" role="group" aria-label="Tipos de construção"></div>
         <div class="report" id="report" hidden>
           <div class="report-card">
+            <img class="report-art" src="./arte/quartel.webp" alt="">
             <h2 id="report-title"></h2>
             <p id="report-text"></p>
+            <div class="report-summary" id="report-summary"></div>
             <div class="report-actions" id="report-actions"></div>
           </div>
         </div>

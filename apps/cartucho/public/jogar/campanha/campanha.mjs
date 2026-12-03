@@ -194,6 +194,16 @@ function syncReport() {
   if (shownStatus === state.status) return;
   audio.play(state.status);
   shownStatus = state.status;
+  byId('report').dataset.outcome = state.status;
+  const summary = byId('report-summary');
+  summary.replaceChildren();
+  if (['defeat', 'intermission', 'victory'].includes(state.status)) {
+    for (const text of [state.clearedWaves + ' / ' + PHASES[state.phase].waves.length + ' hordas repelidas', state.souls + ' Almas']) {
+      const badge = document.createElement('span');
+      badge.textContent = text;
+      summary.append(badge);
+    }
+  }
   byId('report').hidden = state.status === 'battle';
   byId('report-actions').replaceChildren();
   const title = byId('report-title');
@@ -208,7 +218,7 @@ function syncReport() {
     case 'defeat': {
       const cleared = state.status === 'intermission';
       title.textContent = cleared ? 'Setor defendido' : 'A base caiu';
-      body.textContent = 'Gaste Almas na árvore para fortalecer a defesa antes de voltar à batalha.';
+      body.textContent = cleared ? 'Mais um setor protegido! Reforce a defesa para a próxima batalha.' : 'Reúna suas tropas e prepare a revanche!';
       reportAction('Árvore de melhorias', openTree);
       reportAction(cleared ? 'Próxima fase' : 'Tentar de novo', () => {
         state = advance(state);
