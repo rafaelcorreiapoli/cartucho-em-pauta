@@ -48,7 +48,6 @@ const constructionError = byId('construction-error');
 let shownStatus;
 let previousTime;
 let accumulator = 0;
-let shownWave = '';
 
 function loadCampaign() {
   try {
@@ -267,7 +266,7 @@ function syncReport() {
   const summary = byId('report-summary');
   summary.replaceChildren();
   if (['defeat', 'intermission', 'victory'].includes(state.status)) {
-    for (const text of [state.clearedWaves + ' / ' + PHASES[state.phase].waves.length + ' hordas repelidas', state.souls + ' Almas']) {
+    for (const text of [state.defeatedEnemies + ' inimigos derrotados', state.souls + ' Almas']) {
       const badge = document.createElement('span');
       badge.textContent = text;
       summary.append(badge);
@@ -297,7 +296,7 @@ function syncReport() {
     }
     case 'victory':
       title.textContent = 'Base defendida';
-      body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
+      body.textContent = 'O ataque final foi repelido. Você venceu a campanha.';
       reportAction('Árvore de melhorias', openTree);
       reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls, state.faction, state.collisions); });
       break;
@@ -523,22 +522,10 @@ function sync() {
   labels['phase-clock'].textContent = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   labels['allies-count'].textContent = state.allies.length;
   labels['enemies-count'].textContent = state.enemies.length;
-  const waiting = playing && !state.queue.length && !state.enemies.length;
-  const waveLabel = waiting
-    ? 'Horda ' + (state.wave + 2) + ' em ' + Math.ceil(state.nextWave) + ' s'
-    : state.wave < 0 ? phase.waves.length + ' hordas' : 'Horda ' + (state.wave + 1) + ' / ' + phase.waves.length;
-  if (labels.wave.textContent !== waveLabel) labels.wave.textContent = waveLabel;
-  const waveState = state.phase + '/' + state.status + '/' + state.wave + '/' + waiting;
-  if (shownWave !== waveState) {
-    shownWave = waveState;
-    const segments = phase.waves.map((_, index) => {
-      const segment = document.createElement('span');
-      const cleared = index < state.clearedWaves;
-      segment.className = cleared ? 'cleared' : index === state.wave ? 'current' : '';
-      return segment;
-    });
-    byId('wave-track').replaceChildren(...segments);
-  }
+  const assaultLabel = !playing ? '' : !state.assaultStarted
+    ? 'Ataque em ' + Math.ceil(state.nextWave) + ' s'
+    : state.queue.length ? 'Reforços inimigos chegando' : 'Últimos inimigos no campo';
+  if (labels.wave.textContent !== assaultLabel) labels.wave.textContent = assaultLabel;
 
   const unlockedChoices = choices.filter(([kind]) => buildingUnlocked(state, kind));
   if (unlockedChoices.length !== availableChoices.length ||

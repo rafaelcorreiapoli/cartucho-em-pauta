@@ -1,6 +1,6 @@
 # Campanha de trinta fases
 
-Cada fase tem três hordas. Mamãe Falei, Pablo Marçal e Jair Bolsonaro entram na última horda das fases 10, 20 e 30. Cada chefe tem um atlas próprio, é renderizado cinco vezes maior que uma tropa normal e possui corpo de colisão e alcance compatíveis. Mamãe Falei ataca em área à distância; Marçal tem investida; Bolsonaro convoca escoltas periodicamente.
+Cada fase tem um ataque contínuo. Mamãe Falei, Pablo Marçal e Jair Bolsonaro entram após cerca de 78% dos reforços programados das fases 10, 20 e 30. Cada chefe tem um atlas próprio, é renderizado cinco vezes maior que uma tropa normal e possui corpo de colisão e alcance compatíveis. Mamãe Falei ataca em área à distância; Marçal tem investida; Bolsonaro convoca escoltas periodicamente.
 
 ## Produção
 
@@ -22,7 +22,7 @@ Cada inimigo morto rende exatamente uma Alma, incluindo chefes e escoltas. Aliad
 
 Arquearia custa 300 Almas e libera a Casa de Cultura Indígena. Os primeiros reforços gerais custam 15–35; há pelo menos três opções acessíveis com as Almas da primeira fase. Melhorias seguintes de entrada custam 40–100, permitindo comprar algo novo a cada fase da abertura; desbloqueios e melhorias seguintes chegam a 5.000. Os IDs dos talentos antigos são preservados. As Almas e os talentos permanecem após derrotas, permitindo melhorar a defesa antes de tentar a mesma fase novamente.
 
-A verba inicial é 75 de ouro mais 35 por fase já avançada, além dos talentos. Tropas comuns, resistentes com ataque em área e atiradores se misturam nas ondas. As aberturas dos atos avançados são menores que as hordas seguintes para permitir construir a defesa com os ciclos mais lentos. A vida e o dano dos adversários crescem por fase, e o intervalo de surgimento nunca é negativo.
+Cada fase começa com os 15 lotes livres. A verba inicial é 120 de ouro mais 35 por fase já avançada, além dos talentos. Tropas comuns, resistentes com ataque em área e atiradores se misturam nos reforços. As aberturas dos atos avançados são menores que as hordas seguintes para permitir construir a defesa com os ciclos mais lentos. A vida e o dano dos adversários crescem por fase. O intervalo entre reforços diminui conforme o ataque avança, sem esperar que os inimigos anteriores sejam abatidos.
 
 ## Movimento e salvamento
 

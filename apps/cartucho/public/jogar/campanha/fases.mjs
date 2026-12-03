@@ -38,7 +38,7 @@ const plans = [
 ];
 
 export const PHASES = plans.map(([name, first, second, third, boss], index) => ({
-  name, waves: [first, second, third].map(([regular, heavy, ranged], wave) => {
+  name, reinforcements: [first, second, third].map(([regular, heavy, ranged], wave) => {
     const special = index >= 10;
     const opening = wave === 0 ? (index >= 20 ? .55 : index >= 10 ? .75 : 1) : 1;
     return [Math.ceil(regular * opening), Math.ceil(heavy * (special ? .5 : 1) * opening), Math.ceil(ranged * (special ? .7 : 1) * opening)];

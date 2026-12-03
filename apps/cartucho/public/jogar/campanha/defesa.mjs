@@ -58,7 +58,7 @@ export function missingPrerequisites(state, key) {
 }
 
 function campaignBonuses(upgrades) {
-  const bonuses = { health: 160, damage: 1, troopHealth: 1, interval: 1, gold: 75, attackSpeed: 1, constructionDiscount: 0, units: {} };
+  const bonuses = { health: 160, damage: 1, troopHealth: 1, interval: 1, gold: 75 + BUILDINGS.quartel.cost, attackSpeed: 1, constructionDiscount: 0, units: {} };
   for (const key of upgrades) {
     const upgrade = UPGRADES[key];
     bonuses.health += upgrade.health ?? 0;
@@ -100,8 +100,8 @@ export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esque
     phase, collisions, faction: Object.hasOwn(FACTIONS, faction) ? faction : 'esquerda', upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold + phase * 35,
     productionElapsed: 0,
-    plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1 } : null),
-    wave: -1, clearedWaves: 0, nextWave: 12, queue: [], spawnTimer: 0,
+    plots: Array(15).fill(null),
+    assaultStarted: false, defeatedEnemies: 0, nextWave: 12, queue: [], spawnTimer: 0,
     allies: [], enemies: [], projectiles: [], elapsed: 0, nextId: 0, nextShot: 0,
   };
 }
@@ -162,7 +162,25 @@ function unit(state, stats, kind, x) {
   return { ...stats, y: 213 + (state.nextId * 61) % 102, maxHp: stats.hp, charged: false, kind, x, cooldown: 0, swing: 0, id: state.nextId++ };
 }
 
-function updateWave(state, dt, emit) {
+export function assaultQueue(phaseIndex, fromGroup = 0) {
+  const phase = PHASES[phaseIndex];
+  const queue = phase.reinforcements.slice(fromGroup).flatMap(([regular, heavy, shooters]) =>
+    [['raider', regular], ['heavy', heavy], ['shooter', shooters]]
+      .flatMap(([kind, count]) => Array.from({ length: count }, (_, index) =>
+        ({ kind, order: (index + .5) / count })))
+      .sort((a, b) => a.order - b.order).map(entry => entry.kind));
+  if (phase.boss) queue.splice(Math.floor(queue.length * .78), 0, phase.boss);
+  return queue;
+}
+
+function updateAssault(state, dt, emit) {
+  if (!state.assaultStarted && !state.queue.length && !state.enemies.length && !state.projectiles.length) {
+    state.nextWave -= dt;
+    if (state.nextWave > 0) return;
+    state.assaultStarted = true;
+    state.queue = assaultQueue(state.phase);
+    state.assaultSize = state.queue.length;
+  }
   if (state.queue.length) {
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -170,30 +188,15 @@ function updateWave(state, dt, emit) {
       const boss = BOSSES[kind];
       const stats = boss ?? (kind === 'heavy' ? HEAVY : kind === 'shooter' ? SHOOTERS : RAIDERS);
       const phase = PHASES[state.phase];
-      const pressure = phase.healthScale + state.wave * .04;
+      const remaining = Math.min(1, state.queue.length / (state.assaultSize || 1));
+      const pressure = phase.healthScale + (1 - remaining) * .08;
       const enemy = unit(state, boss ? stats : { ...stats, hp: Math.round(stats.hp * pressure), damage: Math.round(stats.damage * phase.damageScale) }, kind, boss ? FIELD_WIDTH - 110 : FIELD_WIDTH - 16);
       if (boss) enemy.summonTimer = boss.summonInterval;
       state.enemies.push(enemy);
       if (boss) emit?.({ type: 'titan-arrival', x: enemy.x, y: enemy.y, radius: enemy.bodyRadius });
-      state.spawnTimer += PHASES[state.phase].spawnInterval;
+      state.spawnTimer += phase.spawnInterval + remaining * .85;
     }
-    return;
   }
-  if (state.enemies.length || state.projectiles.length) return;
-  const waves = PHASES[state.phase].waves;
-  state.nextWave -= dt;
-  if (state.nextWave > 0) return;
-  const [regular, heavy, shooters = 0] = waves[++state.wave];
-  const groups = [['raider', regular], ['heavy', heavy], ['shooter', shooters]];
-  // Spread the different threats across the wave rather than spawning each type as one block.
-  state.queue = groups.flatMap(([kind, count]) => Array.from({ length: count }, (_, index) =>
-    ({ kind, order: (index + .5) / count }))).sort((a, b) => a.order - b.order).map(entry => entry.kind);
-  if (state.wave === waves.length - 1 && PHASES[state.phase].boss) {
-    // Arrive with the final wave, after its first escort units.
-    state.queue.splice(Math.min(5, state.queue.length), 0, PHASES[state.phase].boss);
-  }
-  state.spawnTimer = 0;
-  state.nextWave = 4;
 }
 
 function applyHit(state, attack, emit) {
@@ -213,7 +216,10 @@ function applyHit(state, attack, emit) {
     if (victim.hp > 0) continue;
     const enemy = direction === 1;
     const gold = enemy ? BOSSES[victim.kind]?.gold ?? KILL_GOLD[victim.kind] ?? 4 : 0;
-    if (enemy) state.souls++;
+    if (enemy) {
+      state.souls++;
+      state.defeatedEnemies++;
+    }
     state.gold += gold;
     emit?.({ type: 'death', target: victim, enemy, gold });
   }
@@ -338,7 +344,7 @@ function recruit(state) {
 export function step(state, dt, emit) {
   if (state.status !== 'battle') return;
   state.elapsed += dt;
-  updateWave(state, dt, emit);
+  updateAssault(state, dt, emit);
   if (state.status !== 'battle') return;
   updateProjectiles(state, dt, emit);
   for (const boss of state.enemies) {
@@ -364,11 +370,7 @@ export function step(state, dt, emit) {
   state.allies = state.allies.filter(ally => ally.hp > 0);
   if (state.hp === 0) {
     state.status = 'defeat';
-  } else if (state.wave === state.clearedWaves && !state.queue.length && !state.enemies.length && !state.projectiles.length) {
-    state.clearedWaves++;
-    emit?.({ type: 'wave-cleared', last: state.clearedWaves === PHASES[state.phase].waves.length });
-    if (state.clearedWaves === PHASES[state.phase].waves.length) {
-      state.status = state.phase === PHASES.length - 1 ? 'victory' : 'intermission';
-    }
+  } else if (state.assaultStarted && !state.queue.length && !state.enemies.length && !state.projectiles.length) {
+    state.status = state.phase === PHASES.length - 1 ? 'victory' : 'intermission';
   }
 }

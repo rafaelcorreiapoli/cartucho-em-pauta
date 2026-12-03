@@ -1,6 +1,6 @@
-import { startPhase, PHASES, UPGRADES, BUILDINGS, productionInterval } from './defesa.mjs';
+import { startPhase, PHASES, UPGRADES, BUILDINGS, productionInterval, assaultQueue } from './defesa.mjs';
 
-const fields = ['hp','maxHp','gold','elapsed','wave','clearedWaves','nextWave','spawnTimer','nextId','nextShot'];
+const fields = ['hp','maxHp','gold','elapsed','nextWave','spawnTimer','nextId','nextShot'];
 const validUnit = unit => Number.isInteger(unit?.id) && ['hp','maxHp','x','y','damage','range','speed','cooldown','swing'].every(key => Number.isFinite(unit[key]));
 
 function packUnit(unit) {
@@ -12,10 +12,12 @@ function packUnit(unit) {
 
 export function campaignRecord(state) {
   const { phase, upgrades, souls, faction, collisions, status } = state;
-  const record = { version: 3, phase, upgrades: [...upgrades], souls, faction, collisions, status };
+  const record = { version: 4, phase, upgrades: [...upgrades], souls, faction, collisions, status, defeatedEnemies: state.defeatedEnemies };
   if (status === 'battle') {
     record.battle = {
       ...Object.fromEntries(fields.map(key => [key, state[key]])),
+      assaultStarted: state.assaultStarted,
+      assaultSize: state.assaultSize ?? 0,
       productionElapsed: state.productionElapsed,
       plots: state.plots.map(plot => plot ? { ...plot } : null), queue: [...state.queue],
       allies: state.allies.map(packUnit), enemies: state.enemies.map(packUnit),
@@ -32,10 +34,11 @@ export function restoreCampaign(saved) {
       !Number.isSafeInteger(saved.souls) || saved.souls < 0 || !Array.isArray(saved.upgrades) ||
       !saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) return null;
   const state = startPhase(saved.phase, [...new Set(saved.upgrades)], saved.souls, saved.faction, saved.collisions !== false);
-  const battle = [2, 3].includes(saved.version) && saved.battle;
+  state.defeatedEnemies = Number.isSafeInteger(saved.defeatedEnemies) && saved.defeatedEnemies >= 0 ? saved.defeatedEnemies : 0;
+  const battle = [2, 3, 4].includes(saved.version) && saved.battle;
   if (saved.status === 'battle' && battle) {
     const units = [...(battle.allies ?? []), ...(battle.enemies ?? [])];
-    const valid = fields.every(key => Number.isFinite(battle[key])) && battle.wave >= -1 && battle.wave < PHASES[state.phase].waves.length &&
+    const valid = fields.every(key => Number.isFinite(battle[key])) &&
       Array.isArray(battle.plots) && battle.plots.length === 15 && battle.plots.every(plot => !plot ||
         Object.hasOwn(BUILDINGS, plot.kind) && Number.isInteger(plot.level) && plot.level >= 1 && plot.level <= 3) &&
       Array.isArray(battle.queue) && battle.queue.length <= 500 && battle.queue.every(kind => typeof kind === 'string') &&
@@ -45,10 +48,20 @@ export function restoreCampaign(saved) {
         Number.isFinite(shot.remaining) && Number.isFinite(shot.damage) && validUnit(shot.fighter) && validUnit(shot.target));
     if (valid) {
       Object.assign(state, Object.fromEntries(fields.map(key => [key, battle[key]])));
-      const elapsed = saved.version === 3 ? battle.productionElapsed : battle.elapsed;
+      const elapsed = saved.version >= 3 ? battle.productionElapsed : battle.elapsed;
       state.productionElapsed = Number.isFinite(elapsed) && elapsed >= 0 ? elapsed % productionInterval(state) : 0;
       state.plots = battle.plots.map(plot => plot ? { kind: plot.kind, level: plot.level } : null);
       state.queue = [...battle.queue];
+      if (saved.version === 4) {
+        state.assaultStarted = battle.assaultStarted === true;
+        state.assaultSize = Number.isFinite(battle.assaultSize) ? battle.assaultSize : 0;
+      } else if (Number.isInteger(battle.wave) && battle.wave >= 0) {
+        state.assaultStarted = true;
+        if (battle.wave < PHASES[state.phase].reinforcements.length - 1) {
+          state.queue.push(...assaultQueue(state.phase, battle.wave + 1));
+        }
+        state.assaultSize = assaultQueue(state.phase).length;
+      }
       state.allies = battle.allies.map(unit => ({ ...unit }));
       state.enemies = battle.enemies.map(unit => ({ ...unit }));
       const byId = new Map([...state.allies, ...state.enemies].map(unit => [unit.id, unit]));
@@ -69,10 +82,7 @@ export function restoreCampaign(saved) {
   if (['intermission','victory','defeat'].includes(saved.status)) {
     // Six-stage saves used to call stage six a victory; it is now a checkpoint.
     state.status = saved.status === 'victory' && state.phase < PHASES.length - 1 ? 'intermission' : saved.status;
-    if (state.status !== 'defeat') {
-      state.clearedWaves = PHASES[state.phase].waves.length;
-      state.wave = state.clearedWaves - 1;
-    }
+
   }
   return state;
 }

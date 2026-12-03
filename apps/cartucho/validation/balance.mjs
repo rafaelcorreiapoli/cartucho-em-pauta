@@ -23,7 +23,6 @@ export function simulateCampaign(strategy = 'mixed', { idle = false, collisions 
     state.status = 'battle';
     let fallenAllies = 0;
     let kills = 0;
-    const waves = [];
     for (let tick = 0; tick < 12000 && state.status === 'battle'; tick++) {
       if (!idle && tick % 10 === 0) {
         const baseComposition = strategy === 'mixed' && !state.upgrades.includes('auditorio')
@@ -43,11 +42,10 @@ export function simulateCampaign(strategy = 'mixed', { idle = false, collisions 
       }
       step(state, .05, event => {
         if (event.type === 'death') event.enemy ? kills++ : fallenAllies++;
-        if (event.type === 'wave-cleared') waves.push({ last: event.last });
       });
     }
     phases.push({ phase: index + 1, status: state.status, hp: state.hp, seconds: Math.round(state.elapsed),
-      buildings: state.plots.filter(Boolean).length, souls: state.souls, talents: [...state.upgrades], fallenAllies, kills, waves });
+      buildings: state.plots.filter(Boolean).length, souls: state.souls, talents: [...state.upgrades], fallenAllies, kills });
     onPhase?.(phases.at(-1));
     if (state.status === 'battle') break;
     for (const key of plan.talents) {

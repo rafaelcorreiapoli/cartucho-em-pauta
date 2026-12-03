@@ -4,12 +4,14 @@ import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, atta
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILDINGS, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, assaultQueue, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('buildings join the next global cycle and spawn in their grid formation', () => {
   const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
   assert.equal(productionInterval(startPhase()), 10);
   assert.equal(productionInterval(phase), 9);
+  assert.ok(phase.plots.every(plot => plot === null));
+  assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(build(phase, 0, 'quartel'), false);
   assert.equal(build(phase, -1, 'quartel'), false);
   phase.status = 'battle';
@@ -39,6 +41,7 @@ test('a breach ends the phase without granting an upgrade', () => {
 test('only enemy defeats earn gold and the death event reports the credited amount', () => {
   const phase = startPhase();
   phase.status = 'battle';
+  assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(build(phase, 1, 'quartel'), true);
   const deaths = [];
   for (let tick = 0; tick < 2400 && phase.status === 'battle'; tick++) {
@@ -74,6 +77,7 @@ test('building upgrades increase the next batch without bypassing its cycle', ()
   assert.equal(upgradeBuilding(phase, 0), false);
   phase.status = 'battle';
   assert.equal(upgradeBuilding(phase, 1), false);
+  assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(upgradeBuilding(phase, 0), true);
   assert.equal(phase.gold, 41);
   assert.equal(upgradeBuilding(phase, 0), false);
@@ -120,6 +124,7 @@ test('political factions retain equivalent stats and their selection survives re
 test('the parish recruits pastors and healing lands on the blessing frame', () => {
   const phase = startPhase(0, [], 1000);
   phase.gold = 500;
+  assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(build(phase, 1, 'garagem'), false);
   assert.equal(buyUpgrade(phase, 'volume'), true);
   assert.equal(build(phase, 1, 'garagem'), true);
@@ -155,7 +160,7 @@ test('area attacks reward each defeated enemy once and leave targets outside the
   }));
   const events = [];
   for (let tick = 0; tick < 12; tick++) step(phase, 0.05, event => events.push(event));
-  assert.equal(phase.gold, 83);
+  assert.equal(phase.gold, 128);
   assert.equal(events.filter(event => event.type === 'death').length, 2);
   assert.equal(phase.enemies.length, 1);
   assert.equal(phase.enemies[0].id, 602);
@@ -345,8 +350,6 @@ test('a funded mixed route can finish thirty stages and idle defense fails', asy
     for (const phase of completed) {
       assert.ok(phase.hp > 0);
       assert.ok(phase.fallenAllies > 0, 'Victory should still require replacing fallen troops');
-      assert.equal(phase.waves.length, 3);
-      assert.deepEqual(phase.waves.map(wave => wave.last), [false, false, true]);
     }
   }
   const idle = simulateCampaign('mixed', { idle: true });
@@ -390,7 +393,7 @@ test('campaign has thirty phases and one five-times-size titan at each milestone
   assert.equal(new Set(PHASES.map(phase => phase.name)).size, 30);
   for (const phase of PHASES) {
     assert.ok(phase.spawnInterval > 0);
-    assert.equal(phase.waves.length, 3);
+    assert.ok(assaultQueue(PHASES.indexOf(phase)).length > 0);
     if (!phase.boss) continue;
     assert.ok(BOSSES[phase.boss]);
     assert.equal(BOSS_SPRITES[phase.boss].size, UNIT_SPRITES.escudo.size * 5);
@@ -428,11 +431,11 @@ test('each enemy death grants one soul and allied deaths grant none', () => {
   assert.equal(state.souls,restoredSouls);
 });
 
-test('titans appear once in the final wave and must die before victory', () => {
+test('titans appear once near the end of the assault and must die before victory', () => {
   const state = startPhase(29);
   state.status='battle';
   state.plots=[];
-  state.wave=1; state.clearedWaves=2; state.nextWave=0;
+  state.nextWave=0;
   step(state,.05);
   assert.equal(state.queue.filter(kind => kind==='bolsonaro').length,1);
   const boss=state.queue.indexOf('bolsonaro');
@@ -450,7 +453,8 @@ test('saved battles resume with buildings, timers, units and attack references i
   const {campaignRecord,restoreCampaign}=await import('./public/jogar/campanha/progresso.mjs');
   const state=startPhase(3,['treino'],123);
   state.status='battle';
-  state.wave=0; state.nextWave=100;
+  state.assaultStarted=true; state.nextWave=100;
+  assert.equal(build(state, 0, 'quartel'), true);
   state.plots[0].level=3; state.productionElapsed=4.7;
   state.allies=[{...UNITS.quartel,id:1,kind:'quartel',x:200,y:250,maxHp:36,cooldown:.7,swing:.2}];
   state.enemies=[{...UNITS.quartel,id:2,kind:'raider',x:220,y:250,maxHp:36,cooldown:.7,swing:.2}];
@@ -477,13 +481,13 @@ test('saved battles resume with buildings, timers, units and attack references i
 
 
 test('the first cleared phase affords multiple entry talents and a new upgrade can be bought after each early phase', () => {
-  const firstReward = PHASES[0].waves.flat().reduce((sum, amount) => sum + amount, 0);
+  const firstReward = PHASES[0].reinforcements.flat().reduce((sum, amount) => sum + amount, 0);
   const choices = Object.entries(UPGRADES).filter(([, node]) => !node.requires.length && node.cost <= firstReward);
   assert.ok(choices.length >= 3);
   const state = startPhase(0, [], 0);
   const plan = ['treino','vanguarda','muralha','bastiao','organizacao'];
   for (const [index, key] of plan.entries()) {
-    state.souls += PHASES[index].waves.flat().reduce((sum, amount) => sum + amount, 0);
+    state.souls += PHASES[index].reinforcements.flat().reduce((sum, amount) => sum + amount, 0);
     assert.equal(buyUpgrade(state, key), true, 'A new talent should be affordable after phase ' + (index + 1));
   }
   assert.equal(UPGRADES.auditorio.cost, 300);
@@ -541,4 +545,17 @@ test('the pastor does not attack enemies when no ally needs healing', () => {
   for (let tick = 0; tick < 40; tick++) step(phase, .05);
   assert.equal(enemy.hp, 30);
   assert.equal(phase.projectiles.length, 0);
+});
+
+test('the assault keeps spawning reinforcements while earlier enemies are alive', () => {
+  const state = startPhase();
+  state.status = 'battle';
+  state.nextWave = 0;
+  step(state, .05);
+  assert.equal(state.enemies.length, 1);
+  const first = state.enemies[0];
+  for (let tick = 0; tick < 40; tick++) step(state, .05);
+  assert.ok(state.enemies.includes(first));
+  assert.ok(state.enemies.length > 1);
+  assert.ok(state.queue.length > 0);
 });

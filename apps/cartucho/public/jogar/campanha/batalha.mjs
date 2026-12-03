@@ -126,10 +126,6 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         if (event.type === 'titan-impact') audio.play('melee');
         return;
       }
-      if (event.type === 'wave-cleared') {
-        if (!event.last) audio.play('wave');
-        return;
-      }
       if (event.type === 'heal') {
         heals.set(event.target, time);
         return;
