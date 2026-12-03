@@ -257,7 +257,20 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
 }
 .tree-scroll { overflow: auto; overscroll-behavior: contain; scroll-padding-block-start: 3.5rem; }
 .tree-scroll:focus-visible { outline-offset: -3px; }
-.tree-branch { max-width: 65rem; margin-inline: auto; padding-inline: clamp(.75rem, 3vw, 2rem); }
+.tree-branches {
+  --talent-size: clamp(3rem, 6vw, 3.75rem);
+  --talent-gap: clamp(.55rem, 1.25vw, 1.15rem);
+  display: flex;
+  justify-content: center;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+.tree-branch {
+  min-width: 9rem;
+  padding-inline: clamp(.65rem, 1.2vw, 1rem);
+}
+.tree-branch + .tree-branch { border-left: 1px solid #52604a; }
 .tree-branch-title {
   position: sticky;
   top: 0;
@@ -282,12 +295,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
   shape-rendering: crispEdges;
   pointer-events: none;
 }
-.tree-level { display: flex; justify-content: center; gap: clamp(.5rem, 4vw, 2.5rem); }
+.tree-level { display: flex; justify-content: center; gap: var(--talent-gap); }
 .tree-card { position: relative; }
 .tree-talent {
   display: grid;
   place-items: center;
-  width: clamp(3.25rem, 13vw, 4.5rem);
+  width: var(--talent-size);
   aspect-ratio: 1;
   padding: .2rem;
   border: 1px solid #69745a;

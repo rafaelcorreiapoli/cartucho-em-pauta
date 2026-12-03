@@ -51,8 +51,11 @@ function drawConnections(graph, overlay, levels, cards) {
 export function createUpgradeTree(scroller, balance, purchase) {
   const cards = new Map();
   const dialog = scroller.closest('dialog');
-  let scrollTop = 0;
+  const branches = element('div', 'tree-branches');
+  scroller.append(branches);
+  let scroll = { left: 0, top: 0 };
   let active;
+  let pointer;
   let closeTimer;
 
   function positionPopover() {
@@ -60,24 +63,30 @@ export function createUpgradeTree(scroller, balance, purchase) {
     const { trigger, popover } = active;
     const anchor = trigger.getBoundingClientRect();
     const viewport = scroller.getBoundingClientRect();
-    if (anchor.bottom <= viewport.top || anchor.top >= viewport.bottom) {
+    if (anchor.bottom <= viewport.top || anchor.top >= viewport.bottom ||
+        anchor.right <= viewport.left || anchor.left >= viewport.right) {
       popover.hidePopover();
       return;
     }
     const { width, height } = popover.getBoundingClientRect();
-    const below = anchor.bottom + 6;
-    const top = below + height < innerHeight - 8 ? below : anchor.top - height - 6;
-    popover.style.top = Math.max(8, top) + 'px';
-    popover.style.left = Math.max(8, Math.min(innerWidth - width - 8,
-      anchor.left + (anchor.width - width) / 2)) + 'px';
+    const below = pointer ? pointer.y + 12 : anchor.bottom + 6;
+    const above = pointer ? pointer.y - 12 - height : anchor.top - 6 - height;
+    const centered = anchor.left + (anchor.width - width) / 2;
+    const right = pointer ? pointer.x + 12 : centered;
+    const left = pointer && right + width > innerWidth - 8 ? pointer.x - width - 12 : right;
+    popover.style.top = Math.max(8, below + height < innerHeight - 8 ? below : above) + 'px';
+    popover.style.left = Math.max(8, Math.min(innerWidth - width - 8, left)) + 'px';
   }
 
-  function showPopover(node) {
+  function showPopover(node, point) {
     clearTimeout(closeTimer);
     if (active !== node) {
       active?.popover.hidePopover();
       active = node;
+      pointer = point;
       node.popover.showPopover();
+    } else if (point) {
+      pointer = point;
     }
     positionPopover();
   }
@@ -88,26 +97,30 @@ export function createUpgradeTree(scroller, balance, purchase) {
       if (active === node && !node.card.matches(':hover') && !node.popover.querySelector(':focus-visible')) {
         node.popover.hidePopover();
       }
-    }, 160);
+    }, 300);
   }
 
   window.addEventListener('resize', positionPopover);
   try {
-    const saved = Number(localStorage.getItem(scrollKey));
-    if (Number.isFinite(saved) && saved >= 0) scrollTop = saved;
+    const saved = JSON.parse(localStorage.getItem(scrollKey));
+    if (Number.isFinite(saved) && saved >= 0) scroll.top = saved;
+    else if ([saved?.left, saved?.top].every(value => Number.isFinite(value) && value >= 0)) scroll = saved;
   } catch {
     // The last position can still be restored while this page is open.
   }
 
+  function readScroll() {
+    scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
+  }
   scroller.addEventListener('scroll', () => {
     if (!dialog.open) return;
-    scrollTop = scroller.scrollTop;
+    readScroll();
     positionPopover();
   });
   function saveScroll() {
-    if (dialog.open) scrollTop = scroller.scrollTop;
+    if (dialog.open) readScroll();
     try {
-      localStorage.setItem(scrollKey, String(scrollTop));
+      localStorage.setItem(scrollKey, JSON.stringify(scroll));
     } catch {
       // The in-memory position remains available.
     }
@@ -158,7 +171,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           const target = cards.get(parent);
-          target.card.scrollIntoView({ block: 'center' });
+          target.card.scrollIntoView({ block: 'center', inline: 'center' });
           target.trigger.focus({ preventScroll: true });
           showPopover(target);
         });
@@ -181,9 +194,11 @@ export function createUpgradeTree(scroller, balance, purchase) {
     footer.append(status, button);
     popover.append(footer);
     const node = { card, trigger, popover, status, button, requirements };
-    card.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'mouse') showPopover(node);
-    });
+    function followPointer(event) {
+      if (event.pointerType === 'mouse') showPopover(node, { x: event.clientX, y: event.clientY });
+    }
+    trigger.addEventListener('pointerenter', followPointer);
+    trigger.addEventListener('pointermove', followPointer);
     card.addEventListener('pointerleave', event => {
       if (event.pointerType === 'mouse') queueClose(node);
     });
@@ -224,13 +239,13 @@ export function createUpgradeTree(scroller, balance, purchase) {
       graph.append(row);
     }
     section.append(title, graph);
-    scroller.append(section);
+    branches.append(section);
     new ResizeObserver(() => drawConnections(graph, overlay, levels, cards)).observe(graph);
   }
 
   return {
     restoreScroll() {
-      scroller.scrollTop = scrollTop;
+      scroller.scrollTo(scroll);
     },
     update(state) {
       balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
