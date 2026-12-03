@@ -23,7 +23,6 @@
       </div>
       <div class="grid-heading"><h1>Guarnição</h1><span id="occupancy"></span></div>
       <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
-      <p id="instructions">Escolha um prédio e depois um lote livre.</p>
       <div class="hud-footer">
         <div class="hud-phase">
           <strong id="phase"></strong>
@@ -46,6 +45,10 @@
             <img class="report-art" src="./arte/quartel.webp" alt="">
             <h2 id="report-title"></h2>
             <p id="report-text"></p>
+            <div id="faction-choice" class="faction-choice" role="group" aria-label="Escolha sua facção">
+              <button type="button" data-faction="esquerda">Frente da Esquerda</button>
+              <button type="button" data-faction="direita">Bloco da Direita</button>
+            </div>
             <div class="report-summary" id="report-summary"></div>
             <div class="report-actions" id="report-actions"></div>
           </div>
@@ -59,6 +62,7 @@
     <div class="battle-menu-content">
       <h2 id="battle-menu-title">Base Aliada</h2>
       <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
+      <button type="button" id="change-faction">Trocar facção e reiniciar fase</button>
       <button type="button" id="sound" aria-pressed="true">Som ligado</button>
       <form method="dialog"><button type="submit" autofocus>Voltar ao jogo</button></form>
     </div>

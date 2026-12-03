@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PHASES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, PHASES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('construction uses an empty plot and spends gold once', () => {
   const phase = startPhase();
@@ -122,4 +122,85 @@ test('a branch can unlock two paths and convergences require every incoming path
   assert.equal(buyUpgrade(phase, 'perimetro'), false);
   assert.equal(buyUpgrade(phase, 'abrigo'), true);
   assert.equal(buyUpgrade(phase, 'perimetro'), true);
+});
+
+test('political factions retain equivalent stats and their selection survives retries', () => {
+  const left = startPhase(1, ['treino'], 3, 'esquerda');
+  const right = startPhase(1, ['treino'], 3, 'direita');
+  assert.deepEqual(left.bonuses, right.bonuses);
+  right.status = 'defeat';
+  const retry = advance(right);
+  assert.equal(retry.faction, 'direita');
+  assert.deepEqual(retry.upgrades, ['treino']);
+  assert.equal(retry.souls, 3);
+});
+
+test('new production buildings require their unlock and recruit the corresponding troop', () => {
+  const phase = startPhase(0, [], 12);
+  phase.gold = 500;
+  assert.equal(build(phase, 1, 'saude'), false);
+  assert.equal(buyUpgrade(phase, 'muralha'), true);
+  assert.equal(buyUpgrade(phase, 'organizacao'), true);
+  assert.equal(buyUpgrade(phase, 'saude'), true);
+  assert.equal(build(phase, 1, 'saude'), true);
+  phase.status = 'battle';
+  step(phase, 0.05);
+  const medic = phase.allies.find(unit => unit.kind === 'saude');
+  assert.ok(medic.heal > 0);
+  const wounded = phase.allies.find(unit => unit.kind === 'quartel');
+  wounded.hp = 5;
+  medic.cooldown = 0;
+  const events = [];
+  step(phase, 0.05, event => events.push(event));
+  assert.ok(wounded.hp > 5);
+  assert.ok(events.some(event => event.type === 'heal'));
+});
+
+test('area attacks reward each defeated enemy once and leave targets outside the radius alive', () => {
+  const phase = startPhase();
+  phase.status = 'battle';
+  phase.nextWave = 100;
+  phase.allies = [{ ...UNITS.rede, kind: 'rede', id: 500, x: 100, hp: 25, cooldown: 0, swing: 0 }];
+  phase.enemies = [200, 210, 250].map((x, index) => ({
+    kind: 'raider', id: 600 + index, x, hp: 10, maxHp: 10,
+    damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0,
+  }));
+  const events = [];
+  step(phase, 0.05, event => events.push(event));
+  assert.equal(phase.gold, 91);
+  assert.equal(events.filter(event => event.type === 'death').length, 2);
+  assert.equal(phase.enemies.length, 1);
+  assert.equal(phase.enemies[0].id, 602);
+});
+
+test('a street mobilization troop applies its charge only on the first strike', () => {
+  const phase = startPhase();
+  phase.status = 'battle';
+  phase.nextWave = 100;
+  phase.allies = [{ ...UNITS.movimento, kind: 'movimento', id: 500, x: 200, cooldown: 0, swing: 0 }];
+  const target = { kind: 'heavy', id: 600, x: 210, hp: 300, damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0 };
+  phase.enemies = [target];
+  step(phase, 0.05);
+  assert.equal(target.hp, 264);
+  for (let tick = 0; tick < 24; tick++) step(phase, 0.05);
+  assert.equal(target.hp, 249);
+});
+
+test('every new talent is reachable and every production building has a valid troop and unlock', () => {
+  const phase = startPhase(0, [], 10000);
+  let pending = new Set(Object.keys(UPGRADES));
+  while (pending.size) {
+    let bought = 0;
+    for (const key of pending) {
+      if (!buyUpgrade(phase, key)) continue;
+      pending.delete(key);
+      bought++;
+    }
+    assert.ok(bought > 0, 'The remaining talents contain a broken prerequisite or cycle');
+  }
+  for (const [kind, building] of Object.entries(BUILDINGS)) {
+    assert.ok(UNITS[kind]);
+    assert.ok(building.interval > 0 && building.cost > 0);
+    if (building.requires) assert.ok(phase.upgrades.includes(building.requires));
+  }
 });

@@ -83,14 +83,14 @@ export function createBattleEffects(context, audio, baseX) {
         return;
       }
       const { fighter, target } = event;
-      const ranged = fighter.kind === 'vigia' || fighter.kind === 'garagem';
+      const ranged = fighter.range >= 50;
       audio.play(ranged ? 'ranged' : 'melee');
       hits.push({
         x: target?.x ?? baseX,
         y: target ? unitY(target) - 20 : unitY(fighter) - 10,
         fromX: fighter.x,
         fromY: unitY(fighter) - 22,
-        blood: Boolean(target), ranged, time,
+        blood: Boolean(target) && event.type !== 'heal', healing: event.type === 'heal', ranged, time,
       });
     },
     ground(drawCorpse) {
@@ -124,7 +124,7 @@ export function createBattleEffects(context, audio, baseX) {
           context.stroke();
         }
         const spread = reducedMotion ? 0 : age * 45;
-        context.fillStyle = hit.blood ? '#a22e28' : '#f9daa1';
+        context.fillStyle = hit.healing ? '#a7efaa' : hit.blood ? '#a22e28' : '#f9daa1';
         for (let index = 0; index < 5; index++) {
           const angle = index * 1.8;
           context.beginPath();

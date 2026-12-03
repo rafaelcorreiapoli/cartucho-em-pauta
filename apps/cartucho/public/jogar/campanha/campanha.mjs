@@ -1,4 +1,4 @@
-import { BASE_X, BUILDINGS, PHASES, UPGRADES, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
+import { BASE_X, BUILDINGS, FACTIONS, UNITS, PHASES, UPGRADES, buildingName, unitName, buildingUnlocked, constructionCost, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
@@ -24,7 +24,7 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(canvas);
 window.addEventListener('resize', resizeCanvas);
 const labels = Object.fromEntries([
-  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count', 'wave', 'instructions',
+  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-clock', 'allies-count', 'enemies-count', 'wave',
 ].map(id => [id, byId(id)]));
 const saveKey = 'base-aliada-campanha-v1';
 let state = loadCampaign();
@@ -45,7 +45,7 @@ function loadCampaign() {
     if (Number.isInteger(saved?.phase) && PHASES[saved.phase] &&
         Number.isSafeInteger(saved.souls) && saved.souls >= 0 &&
         Array.isArray(saved.upgrades) && saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) {
-      const phase = startPhase(saved.phase, saved.upgrades, saved.souls);
+      const phase = startPhase(saved.phase, saved.upgrades, saved.souls, saved.faction);
       if (['intermission', 'victory', 'defeat'].includes(saved.status)) {
         phase.status = saved.status;
         if (saved.status !== 'defeat') {
@@ -62,8 +62,8 @@ function loadCampaign() {
 }
 
 function saveCampaign() {
-  const { phase, upgrades, souls, status } = state;
-  const checkpoint = JSON.stringify({ phase, upgrades, souls, status: status === 'battle' ? 'ready' : status });
+  const { phase, upgrades, souls, status, faction } = state;
+  const checkpoint = JSON.stringify({ phase, upgrades, souls, faction, status: status === 'battle' ? 'ready' : status });
   if (checkpoint === savedCheckpoint) return;
   savedCheckpoint = checkpoint;
   try {
@@ -96,7 +96,7 @@ function syncPreview() {
     !byId('battle-menu').open && !byId('upgrade-tree').open && !pointer.overChoice;
   preview.hidden = !active;
   if (!active) return;
-  const src = './arte/' + selected + '.webp';
+  const src = './arte/' + BUILDINGS[selected].art + '.webp';
   if (preview.getAttribute('src') !== src) preview.src = src;
   preview.style.left = pointer.x + 'px';
   preview.style.top = pointer.y + 'px';
@@ -139,7 +139,7 @@ const plots = state.plots.map((_, slot) => {
         showConstructionError('Este lote já está ocupado.');
         return;
       }
-      if (state.gold < BUILDINGS[selected].cost) {
+      if (state.gold < constructionCost(state, selected)) {
         showConstructionError('Ouro insuficiente.');
         return;
       }
@@ -154,7 +154,7 @@ const plots = state.plots.map((_, slot) => {
 });
 
 function buildingArt(kind) {
-  const art = image(kind + '.webp');
+  const art = image(BUILDINGS[kind].art + '.webp');
   art.alt = '';
   art.className = 'building-art';
   return art;
@@ -164,7 +164,10 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   const button = document.createElement('button');
   button.title = building.role + ' · ' + building.cost + ' de ouro';
   button.setAttribute('aria-label', building.name + ', ' + building.cost + ' de ouro');
-  button.append(buildingArt(kind), building.name);
+  const name = document.createElement('span');
+  name.className = 'building-name';
+  name.textContent = building.name;
+  button.append(buildingArt(kind), name);
   const price = document.createElement('small');
   price.textContent = building.cost;
   button.append(price);
@@ -190,7 +193,20 @@ function reportAction(title, action) {
   byId('report-actions').append(button);
 }
 
+for (const button of document.querySelectorAll('[data-faction]')) {
+  button.addEventListener('click', () => {
+    if (state.status !== 'ready') return;
+    state = startPhase(state.phase, state.upgrades, state.souls, button.dataset.faction);
+    effects.reset();
+    sync();
+  });
+}
+
 function syncReport() {
+  byId('faction-choice').hidden = state.status !== 'ready';
+  for (const button of document.querySelectorAll('[data-faction]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.faction === state.faction));
+  }
   if (shownStatus === state.status) return;
   audio.play(state.status);
   shownStatus = state.status;
@@ -230,7 +246,7 @@ function syncReport() {
       title.textContent = 'Base defendida';
       body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
       reportAction('Árvore de melhorias', openTree);
-      reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls); });
+      reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls, state.faction); });
       break;
   }
   if (state.status !== 'ready' && state.status !== 'battle') {
@@ -240,6 +256,14 @@ function syncReport() {
 
 const menu = byId('battle-menu');
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
+byId('change-faction').addEventListener('click', () => {
+  state = startPhase(state.phase, state.upgrades, state.souls, state.faction);
+  effects.reset();
+  selected = null;
+  shownStatus = null;
+  menu.close();
+  sync();
+});
 const tree = byId('upgrade-tree');
 const tooltip = byId('tree-tooltip');
 let inspectedNode;
@@ -359,15 +383,22 @@ function sync() {
     });
     byId('wave-track').replaceChildren(...segments);
   }
-  labels.instructions.textContent = selected
-    ? 'Clique num lote para construir ' + BUILDINGS[selected].name + '. Esc cancela.'
-    : 'Selecione uma construção no campo ou clique num prédio para evoluir.';
 
   for (const [kind, button] of choices) {
-    button.disabled = !playing || gold < BUILDINGS[kind].cost;
+    const cost = constructionCost(state, kind);
+    const unlocked = buildingUnlocked(state, kind);
+    const name = buildingName(state.faction, kind);
+    const requires = BUILDINGS[kind].requires;
+    button.disabled = !playing || !unlocked || gold < cost;
     button.setAttribute('aria-pressed', String(kind === selected));
-    button.classList.toggle('is-affordable', gold >= BUILDINGS[kind].cost);
-    button.classList.toggle('is-unaffordable', gold < BUILDINGS[kind].cost);
+    button.setAttribute('aria-label', name + ', ' + cost + ' de ouro');
+    button.querySelector('.building-name').textContent = name;
+    button.querySelector('small').textContent = unlocked ? cost : 'Bloqueado';
+    button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + BUILDINGS[kind].role +
+      (unlocked ? ' · ' + cost + ' de ouro' : ' · Requer ' + UPGRADES[requires].name);
+    button.classList.toggle('is-affordable', unlocked && gold >= cost);
+    button.classList.toggle('is-unaffordable', !unlocked || gold < cost);
+    button.classList.toggle('is-locked', !unlocked);
   }
   for (const [slot, button] of plots.entries()) {
     const plot = state.plots[slot];
@@ -412,10 +443,10 @@ function sync() {
     badge.classList.toggle('max', cost === null);
     badge.textContent = cost === null ? 'Máx.' : cost;
     const detail = cost === null ? 'Nível máximo' : 'Evoluir por ' + cost + ' de ouro';
-    button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + building.name + ', nível ' + plot.level +
+    button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + buildingName(state.faction, kind) + ', nível ' + plot.level +
       ', ' + plot.level + ' por ciclo. ' + detail);
     const interval = building.interval * state.bonuses.interval;
-    button.title = building.name + ' · ' + plot.level + ' soldados a cada ' +
+    button.title = buildingName(state.faction, kind) + ' · ' + unitName(state.faction, kind) + ' · ' + plot.level + ' soldados a cada ' +
       interval.toFixed(1).replace('.', ',') + ' s · ' + detail;
     const progress = 1 - Math.min(1, Math.max(0, plot.timer / interval));
     button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
@@ -424,17 +455,22 @@ function sync() {
   if (!playing) selected = null;
   syncPreview();
   syncReport();
+  const reportSummary = byId('report-summary');
+  if (reportSummary.children.length === 2) {
+    reportSummary.lastElementChild.textContent = state.souls + ' Almas';
+  }
   saveCampaign();
 }
 
 function drawUnit(unit, enemy, y, deathAge) {
-  const atlas = enemy ? sprites.enemy : sprites.ally;
+  const useLeft = (state.faction === 'esquerda') !== enemy;
+  const atlas = useLeft ? sprites.ally : sprites.enemy;
   let frame = Math.floor(state.elapsed * 7 + unit.id) % 4;
   if (unit.swing) frame = 4 + Number(unit.swing < 0.12);
   if (deathAge !== undefined) frame = 6 + Number(deathAge > 0.18);
   context.save();
   if (deathAge !== undefined) context.globalAlpha = Math.min(1, (1.1 - deathAge) * 2);
-  const row = unit.kind === 'vigia' ? 1 : ['garagem', 'heavy'].includes(unit.kind) ? 2 : 0;
+  const row = UNITS[unit.kind]?.row ?? (unit.kind === 'heavy' ? 2 : 0);
   const size = row === 2 ? 66 : 55;
   context.fillStyle = enemy ? '#723d32aa' : '#3d633fbb';
   context.beginPath();

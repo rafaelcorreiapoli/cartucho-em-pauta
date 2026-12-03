@@ -1,31 +1,44 @@
-export const BUILDINGS = {
-  quartel: { name: 'Quartel', role: 'Infantaria', cost: 45, interval: 3.4 },
-  vigia: { name: 'Posto de vigia', role: 'Tropa de longo alcance', cost: 75, interval: 5 },
-  garagem: { name: 'Garagem', role: 'Blindados', cost: 115, interval: 7 },
-};
+import { BUILDINGS, FACTIONS, UNITS, buildingUnlocked } from './catalogo.mjs';
+export { BUILDINGS, FACTIONS, UNITS, buildingName, unitName, buildingUnlocked } from './catalogo.mjs';
 
 export const UPGRADES = {
-  muralha: { name: 'Muralha reforçada', description: '+80 de vida da base', cost: 2, health: 80, art: 'quartel', x: 100, y: 140, requires: [] },
-  bastiao: { name: 'Bastião', description: '+100 de vida da base', cost: 3, health: 100, art: 'quartel', x: 370, y: 80, requires: ['muralha'] },
-  cidadela: { name: 'Cidadela', description: '+140 de vida da base', cost: 5, health: 140, art: 'quartel', x: 650, y: 75, requires: ['bastiao'] },
-  abrigo: { name: 'Abrigos de campanha', description: '+20% de vida das tropas', cost: 3, troopHealth: 0.2, art: 'quartel', x: 370, y: 245, requires: ['muralha'] },
-  perimetro: { name: 'Perímetro protegido', description: '+160 de vida da base e +15% de vida das tropas', cost: 6, health: 160, troopHealth: 0.15, art: 'quartel', x: 925, y: 165, requires: ['cidadela', 'abrigo'] },
+  muralha: { name: 'Blindagem do palanque', description: '+80 de vida da base', cost: 2, health: 80, art: 'quartel', x: 100, y: 140, requires: [] },
+  bastiao: { name: 'Cercadinho reforçado', description: '+100 de vida da base', cost: 3, health: 100, art: 'quartel', x: 370, y: 80, requires: ['muralha'] },
+  cidadela: { name: 'Base blindada', description: '+140 de vida da base', cost: 5, health: 140, art: 'quartel', x: 650, y: 75, requires: ['bastiao'] },
+  abrigo: { name: 'Tenda do cafezinho', description: '+20% de vida das tropas', cost: 3, troopHealth: 0.2, art: 'quartel', x: 370, y: 245, requires: ['muralha'] },
+  perimetro: { name: 'Palanque fechado', description: '+160 de vida da base e +15% de vida das tropas', cost: 6, health: 160, troopHealth: 0.15, art: 'quartel', x: 925, y: 165, requires: ['cidadela', 'abrigo'] },
 
-  treino: { name: 'Tropas veteranas', description: '+30% de dano das tropas', cost: 2, damage: 0.3, art: 'vigia', x: 100, y: 410, requires: [] },
-  vanguarda: { name: 'Vanguarda', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3, art: 'vigia', x: 370, y: 410, requires: ['treino'] },
-  elite: { name: 'Guarda de elite', description: '+45% de dano das tropas', cost: 5, damage: 0.45, art: 'vigia', x: 665, y: 375, requires: ['vanguarda'] },
-  preciso: { name: 'Treino de precisão', description: '+20% de dano das tropas', cost: 3, damage: 0.2, art: 'vigia', x: 370, y: 570, requires: ['treino'] },
-  companhia: { name: 'Companhia de defesa', description: '+35% de vida e +25% de dano das tropas', cost: 6, troopHealth: 0.35, damage: 0.25, art: 'vigia', x: 925, y: 445, requires: ['elite', 'preciso'] },
+  treino: { name: 'Militância calejada', description: '+30% de dano das tropas', cost: 2, damage: 0.3, art: 'vigia', x: 100, y: 410, requires: [] },
+  vanguarda: { name: 'Casca grossa', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3, art: 'vigia', x: 370, y: 410, requires: ['treino'] },
+  elite: { name: 'Tropa do gabinete', description: '+45% de dano das tropas', cost: 5, damage: 0.45, art: 'vigia', x: 665, y: 375, requires: ['vanguarda'] },
+  preciso: { name: 'Na ponta da língua', description: '+20% de dano das tropas', cost: 3, damage: 0.2, art: 'vigia', x: 370, y: 570, requires: ['treino'] },
+  companhia: { name: 'Fechados com a base', description: '+35% de vida e +25% de dano das tropas', cost: 6, troopHealth: 0.35, damage: 0.25, art: 'vigia', x: 925, y: 445, requires: ['elite', 'preciso'] },
 
-  logistica: { name: 'Recrutamento rápido', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8, art: 'garagem', x: 100, y: 740, requires: [] },
-  reserva: { name: 'Reserva de guerra', description: '+30 de ouro no início da fase', cost: 3, gold: 30, art: 'garagem', x: 370, y: 740, requires: ['logistica'] },
-  convocacao: { name: 'Convocação geral', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75, art: 'garagem', x: 665, y: 735, requires: ['reserva'] },
-  depositos: { name: 'Depósitos de reserva', description: '+25 de ouro no início da fase', cost: 3, gold: 25, art: 'garagem', x: 370, y: 905, requires: ['logistica'] },
-  corredores: { name: 'Corredores de reforço', description: 'Intervalo de recrutamento 15% menor e +40 de ouro inicial', cost: 6, interval: 0.85, gold: 40, art: 'garagem', x: 925, y: 830, requires: ['convocacao', 'depositos'] },
+  logistica: { name: 'Chama no grupo', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8, art: 'garagem', x: 100, y: 740, requires: [] },
+  reserva: { name: 'Fundo do cafezinho', description: '+30 de ouro no início da fase', cost: 3, gold: 30, art: 'garagem', x: 370, y: 740, requires: ['logistica'] },
+  convocacao: { name: 'Todo mundo na rua', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75, art: 'garagem', x: 665, y: 735, requires: ['reserva'] },
+  depositos: { name: 'Vaquinha da base', description: '+25 de ouro no início da fase', cost: 3, gold: 25, art: 'garagem', x: 370, y: 905, requires: ['logistica'] },
+  corredores: { name: 'Excursão para Brasília', description: 'Intervalo de recrutamento 15% menor e +40 de ouro inicial', cost: 6, interval: 0.85, gold: 40, art: 'garagem', x: 925, y: 830, requires: ['convocacao', 'depositos'] },
 
-  comando: { name: 'Comando unificado', description: '+80 de vida da base e +30% de dano das tropas', cost: 7, health: 80, damage: 0.3, art: 'vigia', x: 1185, y: 285, requires: ['perimetro', 'companhia'] },
-  retaguarda: { name: 'Retaguarda integrada', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 7, troopHealth: 0.25, gold: 45, art: 'garagem', x: 1185, y: 635, requires: ['companhia', 'corredores'] },
-  coalizao: { name: 'Coalizão de defesa', description: '+150 de vida da base e intervalo de recrutamento 20% menor', cost: 9, health: 150, interval: 0.8, art: 'quartel', x: 1445, y: 460, requires: ['comando', 'retaguarda'] },
+  comando: { name: 'Acordão de emergência', description: '+80 de vida da base e +30% de dano das tropas', cost: 7, health: 80, damage: 0.3, art: 'vigia', x: 1185, y: 285, requires: ['perimetro', 'companhia'] },
+  retaguarda: { name: 'Apoio nos bastidores', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 7, troopHealth: 0.25, gold: 45, art: 'garagem', x: 1185, y: 635, requires: ['companhia', 'corredores'] },
+  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e intervalo de recrutamento 20% menor', cost: 9, health: 150, interval: 0.8, art: 'quartel', x: 1445, y: 460, requires: ['comando', 'retaguarda'] },
+  organizacao: { name: 'Carteirinha carimbada', description: 'Libera a construção de organização e sua tropa de escudo', cost: 2, unlock: 'escudo', art: 'quartel', x: 100, y: 1130, requires: ['muralha'] },
+  saude: { name: 'Plantão da base', description: 'Libera o posto de saúde, que recruta curandeiros', cost: 3, unlock: 'saude', art: 'vigia', x: 375, y: 1130, requires: ['organizacao'] },
+  rede: { name: 'Gabinete do textão', description: 'Libera a central digital, com ataques em área', cost: 3, unlock: 'rede', art: 'vigia', x: 100, y: 1390, requires: ['treino'] },
+  rua: { name: 'Bora pra rua', description: 'Libera mobilização de rua e tropas de investida', cost: 2, unlock: 'movimento', art: 'garagem', x: 650, y: 1130, requires: ['logistica'] },
+  gabinete: { name: 'Cargo de confiança', description: 'Libera o gabinete e sua tropa de elite', cost: 6, unlock: 'gabinete', art: 'quartel', x: 1200, y: 1190, requires: ['saude', 'rede', 'rua'] },
+  faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 2, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', x: 100, y: 1640, requires: ['treino'] },
+  auditorio: { name: 'Microfone aberto', description: '+30% de dano das tropas de comunicação', cost: 3, unitKind: 'vigia', unitDamage: 0.3, art: 'vigia', x: 375, y: 1640, requires: ['preciso'] },
+  volume: { name: 'No último volume', description: '+35% de dano das unidades pesadas', cost: 3, unitKind: 'garagem', unitDamage: 0.35, art: 'garagem', x: 650, y: 1640, requires: ['vanguarda'] },
+  colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 3, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', x: 100, y: 1890, requires: ['organizacao'] },
+  receita: { name: 'Receita de cafezinho', description: '+50% de cura do posto de saúde', cost: 4, unitKind: 'saude', unitHeal: 0.5, art: 'vigia', x: 375, y: 1890, requires: ['saude'] },
+  viral: { name: 'Foi de corrente', description: '+30% de dano das tropas digitais', cost: 4, unitKind: 'rede', unitDamage: 0.3, art: 'vigia', x: 650, y: 1890, requires: ['rede'] },
+  buzina: { name: 'Buzinaço', description: '+40% de dano das tropas de mobilização de rua', cost: 3, unitKind: 'movimento', unitDamage: 0.4, art: 'garagem', x: 925, y: 1640, requires: ['rua'] },
+  emenda: { name: 'Emenda do relator', description: '+35% de vida das tropas do gabinete', cost: 5, unitKind: 'gabinete', unitHealth: 0.35, art: 'quartel', x: 1200, y: 1640, requires: ['gabinete'] },
+  disciplina: { name: 'Questão de ordem', description: 'Ataques de todas as tropas 15% mais rápidos', cost: 5, attackSpeed: 0.15, art: 'vigia', x: 1480, y: 1580, requires: ['auditorio', 'buzina'] },
+  mutirao: { name: 'Mutirão de domingo', description: 'Construções custam 15% menos ouro', cost: 4, constructionDiscount: 0.15, art: 'garagem', x: 1480, y: 1870, requires: ['depositos', 'receita'] },
+
 };
 
 export function missingPrerequisites(state, key) {
@@ -33,7 +46,7 @@ export function missingPrerequisites(state, key) {
 }
 
 function campaignBonuses(upgrades) {
-  const bonuses = { health: 120, damage: 1, troopHealth: 1, interval: 1, gold: 75 };
+  const bonuses = { health: 120, damage: 1, troopHealth: 1, interval: 1, gold: 75, attackSpeed: 1, constructionDiscount: 0, units: {} };
   for (const key of upgrades) {
     const upgrade = UPGRADES[key];
     bonuses.health += upgrade.health ?? 0;
@@ -41,33 +54,36 @@ function campaignBonuses(upgrades) {
     bonuses.troopHealth += upgrade.troopHealth ?? 0;
     bonuses.interval *= upgrade.interval ?? 1;
     bonuses.gold += upgrade.gold ?? 0;
+    bonuses.attackSpeed += upgrade.attackSpeed ?? 0;
+    bonuses.constructionDiscount += upgrade.constructionDiscount ?? 0;
+    if (upgrade.unitKind) {
+      const specific = bonuses.units[upgrade.unitKind] ??= { damage: 1, health: 1, heal: 1 };
+      specific.damage += upgrade.unitDamage ?? 0;
+      specific.health += upgrade.unitHealth ?? 0;
+      specific.heal += upgrade.unitHeal ?? 0;
+    }
   }
   return bonuses;
 }
 
 export const PHASES = [
-  { name: 'Primeiro contato', waves: [[8, 0], [13, 0], [17, 2]] },
-  { name: 'Estrada sitiada', waves: [[16, 2], [20, 5], [28, 6]] },
-  { name: 'Coluna blindada', waves: [[14, 8], [14, 16], [20, 19]] },
-  { name: 'Cerco ao entardecer', waves: [[36, 4], [43, 7], [48, 12]] },
-  { name: 'Linha de ruptura', waves: [[25, 19], [33, 22], [40, 26]] },
-  { name: 'Última linha', waves: [[45, 18], [51, 23], [58, 30]] },
+  { name: 'A praça é nossa', waves: [[8, 0], [13, 0], [17, 2]] },
+  { name: 'Cerco ao palanque', waves: [[16, 2], [20, 5], [28, 6]] },
+  { name: 'Caravana na estrada', waves: [[14, 8], [14, 16], [20, 19]] },
+  { name: 'A batalha dos grupos', waves: [[36, 4], [43, 7], [48, 12]] },
+  { name: 'Votação decisiva', waves: [[25, 19], [33, 22], [40, 26]] },
+  { name: 'Último ato em Brasília', waves: [[45, 18], [51, 23], [58, 30]] },
 ];
 
-const ALLIES = {
-  quartel: { hp: 30, damage: 11, range: 22, speed: 52 },
-  vigia: { hp: 19, damage: 13, range: 136, speed: 45 },
-  garagem: { hp: 88, damage: 24, range: 52, speed: 36 },
-};
 const RAIDERS = { hp: 24, damage: 8, range: 18, speed: 54 };
 const HEAVY = { hp: 66, damage: 17, range: 24, speed: 39 };
 export const BASE_X = 86;
 export const FIELD_WIDTH = 960;
 
-export function startPhase(phase = 0, upgrades = [], souls = 0) {
+export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esquerda') {
   const bonuses = campaignBonuses(upgrades);
   return {
-    phase, upgrades: [...upgrades], souls, bonuses, status: 'ready',
+    phase, faction: Object.hasOwn(FACTIONS, faction) ? faction : 'esquerda', upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold,
     plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: 0 } : null),
     wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
@@ -75,11 +91,15 @@ export function startPhase(phase = 0, upgrades = [], souls = 0) {
   };
 }
 
+export function constructionCost(state, kind) {
+  return Math.ceil(BUILDINGS[kind].cost * (1 - Math.min(0.5, state.bonuses.constructionDiscount)));
+}
+
 export function build(state, slot, kind) {
   const building = Object.hasOwn(BUILDINGS, kind) && BUILDINGS[kind];
   if (!building || !['ready', 'battle'].includes(state.status) ||
-      !Number.isInteger(slot) || state.plots[slot] !== null || state.gold < building.cost) return false;
-  state.gold -= building.cost;
+      !Number.isInteger(slot) || state.plots[slot] !== null || !buildingUnlocked(state, kind) || state.gold < constructionCost(state, kind)) return false;
+  state.gold -= constructionCost(state, kind);
   state.plots[slot] = { kind, level: 1, timer: 0 };
   return true;
 }
@@ -118,13 +138,13 @@ export function buyUpgrade(state, key) {
 }
 
 export function advance(state) {
-  if (state.status === 'intermission') return startPhase(state.phase + 1, state.upgrades, state.souls);
-  if (state.status === 'defeat') return startPhase(state.phase, state.upgrades, state.souls);
+  if (state.status === 'intermission') return startPhase(state.phase + 1, state.upgrades, state.souls, state.faction);
+  if (state.status === 'defeat') return startPhase(state.phase, state.upgrades, state.souls, state.faction);
   return state;
 }
 
 function unit(state, stats, kind, x) {
-  return { ...stats, kind, x, cooldown: 0, swing: 0, id: state.nextId++ };
+  return { ...stats, maxHp: stats.hp, charged: false, kind, x, cooldown: 0, swing: 0, id: state.nextId++ };
 }
 
 function updateWave(state, dt) {
@@ -169,7 +189,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
       fighter.direction = Math.sign(gap);
       fighter.x += fighter.direction * Math.min(fighter.speed * dt, Math.abs(gap) - range);
     } else if (fighter.cooldown <= 0 && (target || hitBase)) {
-      fighter.cooldown = 0.9;
+      fighter.cooldown = fighter.attackInterval ?? 0.9;
       fighter.swing = 0.28;
       fighter.direction = Math.sign(gap) || direction;
       if (!target) {
@@ -177,13 +197,19 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
         emit?.({ type: 'base', fighter });
         continue;
       }
-      target.hp -= fighter.damage;
-      emit?.({ type: 'hit', fighter, target });
-      if (target.hp <= 0) {
-        const enemy = direction === 1;
-        const gold = enemy ? (target.kind === 'heavy' ? 14 : 8) : 0;
-        state.gold += gold;
-        emit?.({ type: 'death', target, enemy, gold });
+      const damage = fighter.damage * (fighter.charged ? 1 : (fighter.charge ?? 1));
+      fighter.charged = true;
+      const targets = fighter.radius ? opponents.filter(opponent =>
+        opponent.hp > 0 && Math.abs(opponent.x - target.x) <= fighter.radius) : [target];
+      for (const victim of targets) {
+        victim.hp -= damage;
+        emit?.({ type: 'hit', fighter, target: victim });
+        if (victim.hp <= 0) {
+          const enemy = direction === 1;
+          const gold = enemy ? (victim.kind === 'heavy' ? 14 : 8) : 0;
+          state.gold += gold;
+          emit?.({ type: 'death', target: victim, enemy, gold });
+        }
       }
     }
   }
@@ -202,11 +228,25 @@ export function step(state, dt, emit) {
     plot.timer = BUILDINGS[plot.kind].interval * bonuses.interval;
     const recruits = Math.min(plot.level, 100 - state.allies.length);
     for (let index = 0; index < recruits; index++) {
-      const ally = unit(state, ALLIES[plot.kind], plot.kind, BASE_X + 18);
-      ally.damage *= bonuses.damage;
-      ally.hp *= bonuses.troopHealth;
+      const ally = unit(state, UNITS[plot.kind], plot.kind, BASE_X + 18);
+      const specific = bonuses.units[plot.kind] ?? { damage: 1, health: 1, heal: 1 };
+      ally.damage *= bonuses.damage * specific.damage;
+      ally.hp *= bonuses.troopHealth * specific.health;
+      ally.maxHp = ally.hp;
+      ally.attackInterval /= bonuses.attackSpeed;
+      if (ally.heal) ally.heal *= specific.heal;
       state.allies.push(ally);
     }
+  }
+  for (const healer of state.allies) {
+    if (!healer.heal || healer.hp <= 0 || healer.cooldown > 0) continue;
+    const wounded = state.allies.find(ally => ally.hp > 0 && ally.hp < ally.maxHp &&
+      Math.abs(ally.x - healer.x) <= healer.range);
+    if (!wounded) continue;
+    wounded.hp = Math.min(wounded.maxHp, wounded.hp + healer.heal);
+    healer.cooldown = healer.attackInterval;
+    healer.swing = 0.28;
+    emit?.({ type: 'heal', fighter: healer, target: wounded });
   }
   fight(state, state.allies, state.enemies, 674, 1, dt, emit);
   fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, damage => {
