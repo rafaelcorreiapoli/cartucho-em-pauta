@@ -85,7 +85,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
   function queueClose(node) {
     clearTimeout(closeTimer);
     closeTimer = setTimeout(() => {
-      if (active === node && !node.card.matches(':hover') && !node.popover.matches(':focus-within')) {
+      if (active === node && !node.card.matches(':hover') && !node.popover.querySelector(':focus-visible')) {
         node.popover.hidePopover();
       }
     }, 160);
@@ -105,6 +105,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     positionPopover();
   });
   function saveScroll() {
+    if (dialog.open) scrollTop = scroller.scrollTop;
     try {
       localStorage.setItem(scrollKey, String(scrollTop));
     } catch {
