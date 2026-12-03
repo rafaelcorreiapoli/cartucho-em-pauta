@@ -4,6 +4,7 @@ on:
     paths:
       - 'apps/cartucho/**'
       - 'apps/brwars/apps/web/public/assets/*-animation-packed.webp'
+      - 'apps/brwars/apps/web/public/audio/**'
       - 'packages/personagens/**'
       - '.github/workflows/cartucho.yml'
   push:
@@ -11,6 +12,7 @@ on:
     paths:
       - 'apps/cartucho/**'
       - 'apps/brwars/apps/web/public/assets/*-animation-packed.webp'
+      - 'apps/brwars/apps/web/public/audio/**'
       - 'packages/personagens/**'
       - '.github/workflows/cartucho.yml'
   workflow_dispatch:

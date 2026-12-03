@@ -33,7 +33,7 @@ export function startPhase(phase = 0, upgrades = []) {
   const maxHp = 120 + 80 * upgrades.filter(upgrade => upgrade === 'muralha').length;
   return {
     phase, upgrades, status: 'ready',
-    hp: maxHp, maxHp, supplies: 75,
+    hp: maxHp, maxHp, gold: 75,
     plots: Array.from({ length: 12 }, (_, i) => i === 0 ? { kind: 'quartel', timer: 0 } : null),
     wave: -1, nextWave: 4, queue: [], spawnTimer: 0,
     allies: [], enemies: [], elapsed: 0, nextId: 0,
@@ -43,8 +43,8 @@ export function startPhase(phase = 0, upgrades = []) {
 export function build(state, slot, kind) {
   const building = Object.hasOwn(BUILDINGS, kind) && BUILDINGS[kind];
   if (!building || !['ready', 'battle'].includes(state.status) ||
-      !Number.isInteger(slot) || state.plots[slot] !== null || state.supplies < building.cost) return false;
-  state.supplies -= building.cost;
+      !Number.isInteger(slot) || state.plots[slot] !== null || state.gold < building.cost) return false;
+  state.gold -= building.cost;
   state.plots[slot] = { kind, timer: 0 };
   return true;
 }
@@ -84,7 +84,7 @@ function updateWave(state, dt) {
   state.nextWave = 5;
 }
 
-function fight(units, opponents, boundary, direction, dt, hitBase) {
+function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) {
   for (const fighter of units) {
     if (fighter.hp <= 0) continue;
     fighter.cooldown -= dt;
@@ -107,18 +107,28 @@ function fight(units, opponents, boundary, direction, dt, hitBase) {
       fighter.cooldown = 0.9;
       fighter.swing = 0.28;
       fighter.direction = Math.sign(gap) || direction;
-      if (target) target.hp -= fighter.damage;
-      else hitBase(fighter.damage);
+      if (!target) {
+        hitBase(fighter.damage);
+        emit?.({ type: 'base', fighter });
+        continue;
+      }
+      target.hp -= fighter.damage;
+      emit?.({ type: 'hit', fighter, target });
+      if (target.hp <= 0) {
+        const enemy = direction === 1;
+        const gold = enemy ? (target.kind === 'heavy' ? 14 : 8) : 0;
+        state.gold += gold;
+        emit?.({ type: 'death', target, enemy, gold });
+      }
     }
   }
 }
 
-export function step(state, dt) {
+export function step(state, dt, emit) {
   if (state.status !== 'battle') return;
   state.elapsed += dt;
   updateWave(state, dt);
   if (state.status !== 'battle') return;
-  state.supplies += dt * 2;
   const bonus = 1 + 0.3 * state.upgrades.filter(upgrade => upgrade === 'treino').length;
   const intervalFactor = 0.8 ** state.upgrades.filter(upgrade => upgrade === 'logistica').length;
   for (const plot of state.plots) {
@@ -130,13 +140,11 @@ export function step(state, dt) {
     ally.damage *= bonus;
     state.allies.push(ally);
   }
-  fight(state.allies, state.enemies, 674, 1, dt);
-  fight(state.enemies, state.allies, BASE_X, -1, dt, damage => {
+  fight(state, state.allies, state.enemies, 674, 1, dt, emit);
+  fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, damage => {
     state.hp = Math.max(0, state.hp - damage);
   });
-  const surviving = state.enemies.filter(enemy => enemy.hp > 0);
-  state.supplies += (state.enemies.length - surviving.length) * 5;
-  state.enemies = surviving;
+  state.enemies = state.enemies.filter(enemy => enemy.hp > 0);
   state.allies = state.allies.filter(ally => ally.hp > 0);
   if (state.hp === 0) state.status = 'defeat';
 }

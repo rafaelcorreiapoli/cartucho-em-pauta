@@ -17,7 +17,7 @@
       <div class="meters">
         <div class="stat"><span>Integridade da base</span><strong id="health"></strong></div>
         <progress id="health-bar" aria-label="Integridade da base"></progress>
-        <div class="stat"><span>Suprimentos</span><strong id="supplies"></strong></div>
+        <div class="stat"><span class="gold-label"><i aria-hidden="true"></i> Ouro</span><strong id="gold"></strong></div>
       </div>
       <div class="grid-heading"><h2>Construções</h2><span id="occupancy"></span></div>
       <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
@@ -29,7 +29,10 @@
           <span class="label" id="phase"></span>
           <h2 id="phase-name"></h2>
         </div>
-        <div class="wave-status"><p id="wave" aria-live="polite"></p><div id="wave-track" aria-hidden="true"></div></div>
+        <div class="battle-status">
+          <div class="wave-status"><p id="wave" aria-live="polite"></p><div id="wave-track" aria-hidden="true"></div></div>
+          <button type="button" id="sound" aria-pressed="true">Som ligado</button>
+        </div>
       </header>
       <div class="field">
         <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>

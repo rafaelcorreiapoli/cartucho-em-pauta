@@ -1,0 +1,156 @@
+export const unitY = unit => 213 + (unit.id * 61) % 102;
+
+export function createBattleAudio(button) {
+  const clips = {
+    build: ['build', 0.32, 0.10],
+    melee: ['melee-1', 0.19, 0.12],
+    ranged: ['ranged-1', 0.19, 0.15],
+    death: ['death', 0.25, 0.18],
+    intermission: ['complete', 0.34, 0.3],
+    victory: ['victory', 0.42, 0.3],
+    defeat: ['defeat', 0.4, 0.3],
+  };
+  const buffers = new Map();
+  const lastPlayed = new Map();
+  let context;
+  let master;
+  let enabled = true;
+
+  function unlock() {
+    if (!enabled || !window.AudioContext) return;
+    if (!context) {
+      context = new AudioContext();
+      master = context.createGain();
+      master.connect(context.destination);
+      for (const [name, [file]] of Object.entries(clips)) {
+        fetch('./audio/' + file + '.mp3')
+          .then(response => response.arrayBuffer())
+          .then(data => context.decodeAudioData(data))
+          .then(buffer => buffers.set(name, buffer))
+          .catch(() => {});
+      }
+    }
+    if (context.state !== 'running') context.resume().catch(() => {});
+  }
+
+  button.addEventListener('click', () => {
+    enabled = !enabled;
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = enabled ? 'Som ligado' : 'Som desligado';
+    if (enabled) unlock();
+    if (master) master.gain.value = Number(enabled);
+  });
+
+  return {
+    unlock,
+    play(name) {
+      const buffer = buffers.get(name);
+      if (!enabled || !buffer || context.state !== 'running') return;
+      const [, volume, interval] = clips[name];
+      const now = context.currentTime;
+      if (now - (lastPlayed.get(name) ?? -Infinity) < interval) return;
+      lastPlayed.set(name, now);
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = volume;
+      source.connect(gain).connect(master);
+      source.start();
+    },
+  };
+}
+
+export function createBattleEffects(context, audio, baseX) {
+  let time = 0;
+  let hits = [];
+  let deaths = [];
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  return {
+    reset() {
+      hits = [];
+      deaths = [];
+    },
+    tick(dt) {
+      time += dt;
+      hits = hits.filter(hit => time - hit.time < 0.32);
+      deaths = deaths.filter(death => time - death.time < 4);
+    },
+    emit(event) {
+      if (event.type === 'death') {
+        audio.play('death');
+        deaths.push({ ...event, time });
+        return;
+      }
+      const { fighter, target } = event;
+      const ranged = fighter.kind === 'vigia' || fighter.kind === 'garagem';
+      audio.play(ranged ? 'ranged' : 'melee');
+      hits.push({
+        x: target?.x ?? baseX,
+        y: target ? unitY(target) - 20 : unitY(fighter) - 10,
+        fromX: fighter.x,
+        fromY: unitY(fighter) - 22,
+        blood: Boolean(target), ranged, time,
+      });
+    },
+    ground(drawCorpse) {
+      context.save();
+      for (const { target, time: created } of deaths) {
+        const age = time - created;
+        const y = unitY(target);
+        context.globalAlpha = Math.min(0.72, (4 - age) * 0.72);
+        context.fillStyle = '#641e19';
+        context.beginPath();
+        context.ellipse(target.x, y - 2, 10 + Math.min(age, 1) * 6, 5, -0.14, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+      for (const death of deaths) {
+        const age = time - death.time;
+        if (age < 1.1) drawCorpse(death.target, death.enemy, unitY(death.target), age);
+      }
+    },
+    foreground() {
+      context.save();
+      for (const hit of hits) {
+        const age = time - hit.time;
+        context.globalAlpha = 1 - age / 0.32;
+        if (hit.ranged && age < 0.12) {
+          context.strokeStyle = '#ffd884';
+          context.lineWidth = 2;
+          context.beginPath();
+          context.moveTo(hit.fromX, hit.fromY);
+          context.lineTo(hit.x, hit.y);
+          context.stroke();
+        }
+        const spread = reducedMotion ? 0 : age * 45;
+        context.fillStyle = hit.blood ? '#a22e28' : '#f9daa1';
+        for (let index = 0; index < 5; index++) {
+          const angle = index * 1.8;
+          context.beginPath();
+          context.arc(hit.x + Math.cos(angle) * spread, hit.y + Math.sin(angle) * spread, 2.4 - age * 4, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      for (const { target, gold, time: created } of deaths) {
+        const age = time - created;
+        if (!gold || age >= 1.35) continue;
+        const x = target.x;
+        const y = unitY(target) - 48 - (reducedMotion ? 0 : age * 23);
+        context.globalAlpha = Math.min(1, (1.35 - age) * 4);
+        context.fillStyle = '#f9c54f';
+        context.strokeStyle = '#4d3217';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(x - 10, y - 5, 6, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+        context.font = 'bold 16px system-ui';
+        context.lineWidth = 3;
+        context.strokeText('+' + gold, x, y);
+        context.fillText('+' + gold, x, y);
+      }
+      context.restore();
+    },
+  };
+}
