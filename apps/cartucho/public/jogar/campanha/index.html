@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campanha solo | Base Aliada</title>
+  <link rel="preload" href="./arte/fonts/lilita-one.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./campanha.css">
+  <script type="module" src="./campanha.mjs"></script>
+</head>
+<body>
+  <section id="title-screen" aria-labelledby="title-heading">
+    <div class="title-content">
+      <h1 id="title-heading"><span>Base</span> Aliada</h1>
+      <div class="title-actions">
+        <button id="title-continue" type="button" hidden>Continuar</button>
+        <button id="title-play" type="button">Novo jogo</button>
+        <button id="title-settings" type="button">Configurações</button>
+      </div>
+    </div>
+  </section>
+  <main class="operation" inert>
+    <aside aria-label="Guarnição">
+      <div class="hud-resources">
+        <div class="health-meter">
+          <progress id="health-bar" aria-label="Integridade da base"></progress>
+          <strong id="health"></strong>
+        </div>
+        <div class="health-meter production-meter">
+          <progress id="production-bar" aria-label="Ciclo global de produção"></progress>
+          <strong id="production-label"></strong>
+        </div>
+        <div class="resource-pair">
+          <div class="resource soul-label"><i aria-hidden="true"></i><span class="visually-hidden">Almas</span><strong id="souls"></strong></div>
+          <div class="resource gold-label"><i aria-hidden="true"></i><span class="visually-hidden">Ouro</span><strong id="gold"></strong></div>
+        </div>
+      </div>
+      <div class="grid-heading"><h1>Guarnição</h1><span id="occupancy"></span></div>
+      <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
+      <div class="hud-footer">
+        <div class="hud-phase">
+          <strong id="phase"></strong>
+          <time id="phase-clock" aria-label="Tempo de batalha"></time>
+        </div>
+        <div class="wave-status"><p id="wave" aria-live="polite"></p></div>
+        <div class="unit-counts">
+          <div class="unit-count allies"><i aria-hidden="true"></i><span class="unit-caption">Aliados</span><strong id="allies-count"></strong></div>
+          <div class="unit-count enemies"><i aria-hidden="true"></i><span class="unit-caption">Horda</span><strong id="enemies-count"></strong></div>
+        </div>
+        <button class="menu-trigger" id="menu-trigger" type="button" aria-haspopup="dialog">Menu</button>
+      </div>
+    </aside>
+    <section class="front" aria-label="Campo de batalha">
+      <div class="field">
+        <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>
+        <div class="battle-top">
+          <ol id="phase-track" aria-label="Progresso da campanha"></ol>
+          <div class="battle-speed" role="group" aria-label="Velocidade do combate">
+            <button type="button" data-speed="1" aria-keyshortcuts="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="2" aria-keyshortcuts="2" aria-pressed="false">2×</button>
+            <button type="button" data-speed="3" aria-keyshortcuts="3" aria-pressed="false">3×</button>
+          </div>
+        </div>
+        <div id="boss-hud" hidden aria-label="Chefe da horda">
+          <strong id="boss-name"></strong>
+          <div><progress id="boss-health" aria-label="Vida do chefe"></progress><span id="boss-health-label"></span></div>
+        </div>
+        <div id="buildings" class="buildings" role="group" aria-label="Tipos de construção"></div>
+        <div class="report" id="report" hidden>
+          <div class="report-card">
+            <img class="report-art" src="./arte/construcoes/diretorio.webp" alt="">
+            <h2 id="report-title"></h2>
+            <p id="report-text"></p>
+            <div id="faction-choice" class="faction-choice" role="group" aria-label="Escolha sua facção">
+              <button type="button" data-faction="esquerda">Frente da Esquerda</button>
+              <button type="button" data-faction="direita">Bloco da Direita</button>
+            </div>
+            <div class="report-summary" id="report-summary"></div>
+            <div class="report-actions" id="report-actions"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <img id="construction-cursor" alt="" hidden>
+  <div id="construction-error" role="alert" hidden></div>
+  <dialog id="battle-menu" aria-labelledby="battle-menu-title">
+    <div class="battle-menu-content">
+      <h2 id="battle-menu-title">Base Aliada</h2>
+      <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
+      <button type="button" id="change-faction">Trocar facção e reiniciar fase</button>
+      <button type="button" id="collisions" aria-pressed="true">Colisão de tropas ligada</button>
+      <button type="button" id="main-menu">Menu principal</button>
+      <button type="button" id="sound" aria-pressed="true">Som ligado</button>
+      <label class="music-volume" for="music-volume">Música <input id="music-volume" type="range" min="0" max="100" value="25"></label>
+      <small class="music-credit">“March of the Spoons” — <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700008" target="_blank" rel="noopener">Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>
+      <form method="dialog"><button type="submit" autofocus>Voltar ao jogo</button></form>
+    </div>
+  </dialog>
+  <dialog id="upgrade-tree" aria-labelledby="tree-title">
+    <div class="tree-content">
+      <header class="tree-header">
+        <h2 id="tree-title">Árvore de melhorias</h2>
+        <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
+      </header>
+      <div id="tree-scroll" class="tree-scroll" role="region" aria-label="Ramos da árvore" tabindex="0"></div>
+      <form class="tree-exit" method="dialog"><button type="submit" autofocus>Voltar à campanha</button></form>
+    </div>
+  </dialog>
+</body>
+</html>

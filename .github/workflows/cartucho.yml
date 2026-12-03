@@ -3,12 +3,16 @@ on:
   pull_request:
     paths:
       - 'apps/cartucho/**'
+      - 'apps/brwars/apps/web/public/assets/*-animation-packed.webp'
+      - 'apps/brwars/apps/web/public/audio/**'
       - 'packages/personagens/**'
       - '.github/workflows/cartucho.yml'
   push:
     branches: [main]
     paths:
       - 'apps/cartucho/**'
+      - 'apps/brwars/apps/web/public/assets/*-animation-packed.webp'
+      - 'apps/brwars/apps/web/public/audio/**'
       - 'packages/personagens/**'
       - '.github/workflows/cartucho.yml'
   workflow_dispatch:
