@@ -1,6 +1,7 @@
-import { BASE_X, BRANCHES, BUILDINGS, PHASES, UPGRADES, advance, build, buildingUpgradeCost, buyUpgrade, startPhase, step, upgradeBuilding } from './defesa.mjs';
+import { BASE_X, BUILDINGS, PHASES, UPGRADES, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
+import { createUpgradeGraph } from './arvore.mjs';
 
 const byId = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
@@ -155,7 +156,8 @@ function syncReport() {
     case 'victory':
       title.textContent = 'Base defendida';
       body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
-      reportAction('Jogar novamente', () => { state = startPhase(); });
+      reportAction('Árvore de melhorias', openTree);
+      reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls); });
       break;
   }
   if (state.status !== 'ready' && state.status !== 'battle') {
@@ -167,11 +169,32 @@ const menu = byId('battle-menu');
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
 const tree = byId('upgrade-tree');
 const buyButton = byId('tree-buy');
-let selectedUpgrade = BRANCHES[0].nodes[0].id;
+const treeSelect = byId('tree-select');
+let selectedUpgrade = Object.keys(UPGRADES)[0];
+const graph = createUpgradeGraph(byId('upgrade-graph'), key => {
+  selectedUpgrade = key;
+  syncTree();
+});
+
+for (const [id, upgrade] of Object.entries(UPGRADES)) {
+  const option = document.createElement('option');
+  option.value = id;
+  option.textContent = upgrade.name;
+  treeSelect.append(option);
+}
+
+treeSelect.addEventListener('change', () => {
+  selectedUpgrade = treeSelect.value;
+  syncTree(true);
+});
+
+byId('graph-in').addEventListener('click', () => graph.zoomBy(1.25));
+byId('graph-out').addEventListener('click', () => graph.zoomBy(0.8));
+byId('graph-fit').addEventListener('click', () => graph.fit());
 
 function openTree() {
-  syncTree();
   tree.showModal();
+  syncTree();
 }
 
 byId('tree-trigger').addEventListener('click', () => {
@@ -184,60 +207,34 @@ buyButton.addEventListener('click', () => {
   audio.play('build');
   sync();
   syncTree();
-  treeNodes.find(entry => entry.id === selectedUpgrade).node.focus();
+  treeSelect.focus();
 });
 
-const treeNodes = BRANCHES.flatMap(branch => {
-  const section = document.createElement('section');
-  section.className = 'tree-branch';
-  const heading = document.createElement('h3');
-  heading.textContent = branch.name;
-  const list = document.createElement('ol');
-  section.append(heading, list);
-  byId('tree-branches').append(section);
-  return branch.nodes.map(({ id }) => {
-    const upgrade = UPGRADES[id];
-    const item = document.createElement('li');
-    const node = document.createElement('button');
-    const caption = document.createElement('span');
-    const badge = document.createElement('small');
-    caption.textContent = upgrade.name;
-    node.type = 'button';
-    node.append(buildingArt(branch.art), caption, badge);
-    node.addEventListener('click', () => {
-      selectedUpgrade = id;
-      syncTree();
-    });
-    item.append(node);
-    list.append(item);
-    return { id, art: branch.art, upgrade, item, node, badge };
-  });
-});
-
-function syncTree() {
-  const available = ['ready', 'intermission', 'defeat'].includes(state.status);
-  byId('tree-rules').textContent = available
-    ? 'Gaste Almas para melhorar sua defesa entre batalhas.'
-    : 'As compras ficam disponíveis entre batalhas.';
+function syncTree(center = false) {
+  const available = state.status !== 'battle';
+  const upgrade = UPGRADES[selectedUpgrade];
+  const purchased = state.upgrades.includes(selectedUpgrade);
+  const missing = new Set(missingPrerequisites(state, selectedUpgrade));
+  byId('tree-rules').textContent = 'Arraste para mover. Use a roda do mouse para aproximar ou afastar.';
   byId('tree-souls').textContent = state.souls + ' Almas';
-  for (const { id, upgrade, item, node, badge } of treeNodes) {
-    const purchased = state.upgrades.includes(id);
-    const locked = upgrade.requires && !state.upgrades.includes(upgrade.requires);
-    item.dataset.status = purchased ? 'purchased' : locked ? 'locked' : 'available';
-    node.setAttribute('aria-pressed', String(id === selectedUpgrade));
-    badge.textContent = purchased ? 'Adquirida' : locked ? 'Bloqueada' : upgrade.cost + ' Almas';
-  }
-  const { upgrade, art, item } = treeNodes.find(entry => entry.id === selectedUpgrade);
-  const purchased = item.dataset.status === 'purchased';
-  const locked = item.dataset.status === 'locked';
-  byId('tree-art').src = './arte/' + art + '.webp';
+  treeSelect.value = selectedUpgrade;
+  byId('tree-art').src = './arte/' + upgrade.art + '.webp';
   byId('tree-node-name').textContent = upgrade.name;
   byId('tree-node-effect').textContent = upgrade.description;
-  byId('tree-node-requirement').textContent = locked
-    ? 'Requer ' + UPGRADES[upgrade.requires].name
-    : !purchased && state.souls < upgrade.cost ? 'Almas insuficientes' : '';
-  buyButton.disabled = !available || purchased || locked || state.souls < upgrade.cost;
+  const requirements = upgrade.requires.map(id => {
+    const item = document.createElement('li');
+    item.textContent = (missing.has(id) ? 'Falta: ' : 'Adquirida: ') + UPGRADES[id].name;
+    item.classList.toggle('is-met', !missing.has(id));
+    return item;
+  });
+  byId('tree-node-requirement').replaceChildren(...requirements);
+  let statusText = '';
+  if (!available) statusText = 'Compras disponíveis entre batalhas.';
+  else if (!purchased && state.souls < upgrade.cost) statusText = 'Almas insuficientes.';
+  byId('tree-node-status').textContent = statusText;
+  buyButton.disabled = !available || purchased || missing.size > 0 || state.souls < upgrade.cost;
   buyButton.textContent = purchased ? 'Melhoria adquirida' : 'Comprar por ' + upgrade.cost + ' Almas';
+  graph.update(state, selectedUpgrade, center);
 }
 
 function sync() {

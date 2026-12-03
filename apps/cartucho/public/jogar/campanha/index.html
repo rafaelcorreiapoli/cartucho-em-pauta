@@ -68,12 +68,21 @@
         <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
       </header>
       <div class="tree-board">
-        <div id="tree-branches" class="tree-branches"></div>
+        <div class="graph-panel">
+          <canvas id="upgrade-graph" tabindex="0" aria-label="Mapa de melhorias. Use as setas para mover e mais ou menos para ampliar."></canvas>
+          <div class="graph-controls" role="group" aria-label="Câmera da árvore">
+            <button id="graph-out" type="button" aria-label="Diminuir zoom">−</button>
+            <button id="graph-in" type="button" aria-label="Aumentar zoom">+</button>
+            <button id="graph-fit" type="button">Ver tudo</button>
+          </div>
+        </div>
         <section class="tree-detail" aria-label="Detalhes da melhoria">
+          <label class="graph-select">Selecionar melhoria <select id="tree-select"></select></label>
           <img id="tree-art" alt="">
           <h3 id="tree-node-name"></h3>
           <p id="tree-node-effect"></p>
-          <p id="tree-node-requirement"></p>
+          <ul id="tree-node-requirement" aria-label="Pré-requisitos"></ul>
+          <p id="tree-node-status"></p>
           <button id="tree-buy" type="button"></button>
         </section>
       </div>

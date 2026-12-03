@@ -4,32 +4,33 @@ export const BUILDINGS = {
   garagem: { name: 'Garagem', role: 'Blindados', cost: 115, interval: 7 },
 };
 
-export const BRANCHES = [
-  {
-    name: 'Fortificação', art: 'quartel', nodes: [
-      { id: 'muralha', name: 'Muralha reforçada', description: '+80 de vida da base', cost: 2, health: 80 },
-      { id: 'bastiao', name: 'Bastião', description: '+100 de vida da base', cost: 3, health: 100 },
-      { id: 'cidadela', name: 'Cidadela', description: '+140 de vida da base', cost: 5, health: 140 },
-    ],
-  },
-  {
-    name: 'Tropas', art: 'vigia', nodes: [
-      { id: 'treino', name: 'Tropas veteranas', description: '+30% de dano das tropas', cost: 2, damage: 0.3 },
-      { id: 'vanguarda', name: 'Vanguarda', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3 },
-      { id: 'elite', name: 'Guarda de elite', description: '+45% de dano das tropas', cost: 5, damage: 0.45 },
-    ],
-  },
-  {
-    name: 'Mobilização', art: 'garagem', nodes: [
-      { id: 'logistica', name: 'Recrutamento rápido', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8 },
-      { id: 'reserva', name: 'Reserva de guerra', description: '+30 de ouro no início da fase', cost: 3, gold: 30 },
-      { id: 'convocacao', name: 'Convocação geral', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75 },
-    ],
-  },
-];
+export const UPGRADES = {
+  muralha: { name: 'Muralha reforçada', description: '+80 de vida da base', cost: 2, health: 80, art: 'quartel', x: 100, y: 140, requires: [] },
+  bastiao: { name: 'Bastião', description: '+100 de vida da base', cost: 3, health: 100, art: 'quartel', x: 370, y: 80, requires: ['muralha'] },
+  cidadela: { name: 'Cidadela', description: '+140 de vida da base', cost: 5, health: 140, art: 'quartel', x: 650, y: 75, requires: ['bastiao'] },
+  abrigo: { name: 'Abrigos de campanha', description: '+20% de vida das tropas', cost: 3, troopHealth: 0.2, art: 'quartel', x: 370, y: 245, requires: ['muralha'] },
+  perimetro: { name: 'Perímetro protegido', description: '+160 de vida da base e +15% de vida das tropas', cost: 6, health: 160, troopHealth: 0.15, art: 'quartel', x: 925, y: 165, requires: ['cidadela', 'abrigo'] },
 
-export const UPGRADES = Object.fromEntries(BRANCHES.flatMap(({ nodes }) =>
-  nodes.map((node, index) => [node.id, { ...node, requires: nodes[index - 1]?.id }])));
+  treino: { name: 'Tropas veteranas', description: '+30% de dano das tropas', cost: 2, damage: 0.3, art: 'vigia', x: 100, y: 410, requires: [] },
+  vanguarda: { name: 'Vanguarda', description: '+30% de vida das tropas', cost: 3, troopHealth: 0.3, art: 'vigia', x: 370, y: 410, requires: ['treino'] },
+  elite: { name: 'Guarda de elite', description: '+45% de dano das tropas', cost: 5, damage: 0.45, art: 'vigia', x: 665, y: 375, requires: ['vanguarda'] },
+  preciso: { name: 'Treino de precisão', description: '+20% de dano das tropas', cost: 3, damage: 0.2, art: 'vigia', x: 370, y: 570, requires: ['treino'] },
+  companhia: { name: 'Companhia de defesa', description: '+35% de vida e +25% de dano das tropas', cost: 6, troopHealth: 0.35, damage: 0.25, art: 'vigia', x: 925, y: 445, requires: ['elite', 'preciso'] },
+
+  logistica: { name: 'Recrutamento rápido', description: 'Intervalo de recrutamento 20% menor', cost: 2, interval: 0.8, art: 'garagem', x: 100, y: 740, requires: [] },
+  reserva: { name: 'Reserva de guerra', description: '+30 de ouro no início da fase', cost: 3, gold: 30, art: 'garagem', x: 370, y: 740, requires: ['logistica'] },
+  convocacao: { name: 'Convocação geral', description: 'Intervalo de recrutamento mais 25% menor', cost: 5, interval: 0.75, art: 'garagem', x: 665, y: 735, requires: ['reserva'] },
+  depositos: { name: 'Depósitos de reserva', description: '+25 de ouro no início da fase', cost: 3, gold: 25, art: 'garagem', x: 370, y: 905, requires: ['logistica'] },
+  corredores: { name: 'Corredores de reforço', description: 'Intervalo de recrutamento 15% menor e +40 de ouro inicial', cost: 6, interval: 0.85, gold: 40, art: 'garagem', x: 925, y: 830, requires: ['convocacao', 'depositos'] },
+
+  comando: { name: 'Comando unificado', description: '+80 de vida da base e +30% de dano das tropas', cost: 7, health: 80, damage: 0.3, art: 'vigia', x: 1185, y: 285, requires: ['perimetro', 'companhia'] },
+  retaguarda: { name: 'Retaguarda integrada', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 7, troopHealth: 0.25, gold: 45, art: 'garagem', x: 1185, y: 635, requires: ['companhia', 'corredores'] },
+  coalizao: { name: 'Coalizão de defesa', description: '+150 de vida da base e intervalo de recrutamento 20% menor', cost: 9, health: 150, interval: 0.8, art: 'quartel', x: 1445, y: 460, requires: ['comando', 'retaguarda'] },
+};
+
+export function missingPrerequisites(state, key) {
+  return UPGRADES[key].requires.filter(required => !state.upgrades.includes(required));
+}
 
 function campaignBonuses(upgrades) {
   const bonuses = { health: 120, damage: 1, troopHealth: 1, interval: 1, gold: 75 };
@@ -100,9 +101,9 @@ export function upgradeBuilding(state, slot) {
 }
 
 export function buyUpgrade(state, key) {
-  if (!['ready', 'intermission', 'defeat'].includes(state.status) || !Object.hasOwn(UPGRADES, key)) return false;
+  if (!['ready', 'intermission', 'defeat', 'victory'].includes(state.status) || !Object.hasOwn(UPGRADES, key)) return false;
   const upgrade = UPGRADES[key];
-  if (state.upgrades.includes(key) || (upgrade.requires && !state.upgrades.includes(upgrade.requires)) ||
+  if (state.upgrades.includes(key) || missingPrerequisites(state, key).length > 0 ||
       state.souls < upgrade.cost) return false;
   state.souls -= upgrade.cost;
   state.upgrades.push(key);

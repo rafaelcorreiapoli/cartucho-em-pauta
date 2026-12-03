@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PHASES, advance, build, buyUpgrade, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { PHASES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('construction uses an empty plot and spends gold once', () => {
   const phase = startPhase();
@@ -107,4 +107,19 @@ test('upgrading a building spends gold and increases its next batch up to level 
   assert.equal(phase.plots[0].level, 3);
   for (let tick = 0; tick < 70; tick++) step(phase, 0.05);
   assert.equal(phase.allies.length, 5);
+});
+
+test('a branch can unlock two paths and convergences require every incoming path', () => {
+  const phase = startPhase(0, [], 40);
+  assert.deepEqual(missingPrerequisites(phase, 'perimetro'), ['cidadela', 'abrigo']);
+  assert.equal(buyUpgrade(phase, 'perimetro'), false);
+  assert.equal(buyUpgrade(phase, 'muralha'), true);
+  assert.deepEqual(missingPrerequisites(phase, 'bastiao'), []);
+  assert.deepEqual(missingPrerequisites(phase, 'abrigo'), []);
+  assert.equal(buyUpgrade(phase, 'bastiao'), true);
+  assert.equal(buyUpgrade(phase, 'cidadela'), true);
+  assert.deepEqual(missingPrerequisites(phase, 'perimetro'), ['abrigo']);
+  assert.equal(buyUpgrade(phase, 'perimetro'), false);
+  assert.equal(buyUpgrade(phase, 'abrigo'), true);
+  assert.equal(buyUpgrade(phase, 'perimetro'), true);
 });
