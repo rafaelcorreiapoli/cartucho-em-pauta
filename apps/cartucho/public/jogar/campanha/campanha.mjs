@@ -2,7 +2,7 @@ import { BASE_X, BUILDINGS, FACTIONS, UNITS, PHASES, UPGRADES, buildingName, uni
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
-import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell } from './sprites.mjs';
+import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell, attackAnchor, impactAnchor } from './sprites.mjs';
 
 const byId = id => document.getElementById(id);
 document.addEventListener('dragstart', event => event.preventDefault());
@@ -10,10 +10,14 @@ const canvas = document.querySelector('canvas');
 const context = canvas.getContext('2d');
 const audio = createBattleAudio(byId('sound'));
 let titleOpen = true;
-const effects = createBattleEffects(context, audio, BASE_X);
+const effects = createBattleEffects(context, audio, BASE_X, {
+  launch: unit => attackAnchor(unit, spriteHeightScale),
+  impact: unit => impactAnchor(unit, spriteHeightScale),
+});
 const fieldWidth = canvas.width;
 const fieldHeight = canvas.height;
 let spriteHeightScale = 1;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function resizeCanvas() {
   const { width, height } = canvas.getBoundingClientRect();
@@ -169,7 +173,7 @@ const plots = state.plots.map((_, slot) => {
       audio.play('build');
     }
     sync();
-    if (placed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (placed && !reducedMotion.matches) {
       button.querySelector('.building-art').animate([
         { transform: 'translateY(-52px) rotate(-9deg) scale(.8)', opacity: .3 },
         { transform: 'translateY(4px) rotate(2deg) scale(1.12, .82)', opacity: 1, offset: .4 },
@@ -543,6 +547,12 @@ function drawUnit(unit, enemy, y, deathAge) {
     context.save();
     context.translate(unit.x, y);
     context.scale(unit.direction ?? (enemy ? -1 : 1), spriteHeightScale);
+    if (unit.moving && !unit.swing && deathAge === undefined &&
+        !reducedMotion.matches) {
+      const walkPhase = state.elapsed * Math.PI * 2 / 0.6 + unit.id * 1.7;
+      context.translate(0, -Math.abs(Math.sin(walkPhase)) * 1.1);
+      context.rotate(Math.sin(walkPhase) * 0.025);
+    }
     if (sheet) {
       const cell = spriteCell(sheet, unit, state.elapsed, useLeft, deathAge);
       const width = atlas.naturalWidth / sheet.columns;
@@ -577,7 +587,7 @@ function draw() {
 function frame(now) {
   const dt = previousTime === undefined ? 0 : Math.min((now - previousTime) / 1000, 0.15);
   accumulator += dt;
-  effects.tick(dt);
+  if (!titleOpen && !tree.open && !menu.open) effects.tick(dt);
   previousTime = now;
   if (accumulator >= 0.05) {
     do {

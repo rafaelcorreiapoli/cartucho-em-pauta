@@ -1,4 +1,4 @@
-import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell } from './public/jogar/campanha/sprites.mjs';
+import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -23,7 +23,7 @@ test('a breach ends the phase without granting an upgrade', () => {
   for (let tick = 0; tick < 2000 && phase.status === 'battle'; tick++) step(phase, 0.05);
   assert.equal(phase.status, 'defeat');
   assert.equal(phase.hp, 0);
-  assert.equal(buyUpgrade(phase, 'treino'), false);
+  assert.deepEqual(phase.upgrades, []);
   assert.equal(advance(phase).phase, phase.phase);
 });
 
@@ -168,7 +168,7 @@ test('area attacks reward each defeated enemy once and leave targets outside the
     damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0,
   }));
   const events = [];
-  step(phase, 0.05, event => events.push(event));
+  for (let tick = 0; tick < 12; tick++) step(phase, 0.05, event => events.push(event));
   assert.equal(phase.gold, 91);
   assert.equal(events.filter(event => event.type === 'death').length, 2);
   assert.equal(phase.enemies.length, 1);
@@ -182,6 +182,8 @@ test('a street mobilization troop applies its charge only on the first strike', 
   phase.allies = [{ ...UNITS.movimento, kind: 'movimento', id: 500, x: 200, y: 250, cooldown: 0, swing: 0 }];
   const target = { kind: 'heavy', id: 600, x: 210, y: 250, hp: 300, damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0 };
   phase.enemies = [target];
+  for (let tick = 0; tick < 3; tick++) step(phase, 0.05);
+  assert.equal(target.hp, 300);
   step(phase, 0.05);
   assert.equal(target.hp, 264);
   for (let tick = 0; tick < 24; tick++) step(phase, 0.05);
@@ -264,4 +266,34 @@ test('sprite sequences keep both factions and all death frames inside their atla
   const expanded = spriteCell(EXPANDED_MELEE, { id: 0, swing: 0 }, .08, true);
   assert.equal(base.column, 0);
   assert.equal(expanded.column, 1);
+});
+
+test('ranged attacks release on the attack frame and hit only after projectile travel', () => {
+  const phase = startPhase();
+  phase.status = 'battle';
+  phase.plots = [];
+  phase.nextWave = 1000;
+  const fighter = { ...UNITS.vigia, kind: 'vigia', id: 1, x: 100, y: 250, direction: 1, cooldown: 0, swing: 0 };
+  const target = { kind: 'raider', id: 2, x: 200, y: 250, hp: 100, damage: 0, range: 1, speed: 0, cooldown: 100, swing: 0 };
+  phase.allies = [fighter];
+  phase.enemies = [target];
+  const events = [];
+  const emit = event => events.push(event);
+  for (let tick = 0; tick < 3; tick++) step(phase, 0.05, emit);
+  assert.equal(target.hp, 100);
+  assert.equal(events.some(event => event.type === 'attack'), false);
+  step(phase, 0.05, emit);
+  const attack = events.find(event => event.type === 'attack');
+  assert.ok(attack.duration > 0);
+  assert.equal(target.hp, 100);
+  assert.equal(spriteCell(BASIC_SPRITES.vigia, fighter, phase.elapsed, true).column, 1);
+  assert.equal(phase.projectiles.length, 1);
+  while (phase.projectiles.length) step(phase, 0.05, emit);
+  assert.equal(target.hp, 87);
+  assert.equal(events.filter(event => event.type === 'hit').length, 1);
+  const forward = attackAnchor(fighter, 0.7);
+  fighter.direction = -1;
+  const backward = attackAnchor(fighter, 0.7);
+  assert.ok(forward.x > fighter.x && backward.x < fighter.x);
+  assert.equal(forward.y, backward.y);
 });

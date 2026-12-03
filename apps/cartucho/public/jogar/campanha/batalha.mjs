@@ -60,16 +60,18 @@ export function createBattleAudio(button) {
   };
 }
 
-export function createBattleEffects(context, audio, baseX) {
+export function createBattleEffects(context, audio, baseX, anchors) {
   let time = 0;
   let hits = [];
   let deaths = [];
+  let projectiles = [];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   return {
     reset() {
       hits = [];
       deaths = [];
+      projectiles = [];
     },
     tick(dt) {
       time += dt;
@@ -82,16 +84,25 @@ export function createBattleEffects(context, audio, baseX) {
         deaths.push({ ...event, time });
         return;
       }
+      if (event.type === 'impact') {
+        projectiles = projectiles.filter(projectile => projectile.shot !== event.shot);
+        return;
+      }
       const { fighter, target } = event;
-      const ranged = fighter.range >= 50;
-      audio.play(ranged ? 'ranged' : 'melee');
+      if (event.type === 'attack') {
+        audio.play(event.duration ? 'ranged' : 'melee');
+        if (event.duration) {
+          projectiles.push({
+            from: anchors.launch(fighter), target, duration: event.duration, time,
+            shot: event.shot, magic: fighter.kind === 'garagem', paper: fighter.kind === 'vigia',
+          });
+        }
+        return;
+      }
+      const point = target ? anchors.impact(target) : { x: baseX, y: unitY(fighter) };
       hits.push({
-        x: target?.x ?? baseX,
-        y: target ? unitY(target) - 20 : unitY(fighter) - 10,
-        fromX: fighter.x,
-        fromY: unitY(fighter) - 22,
-        magic: fighter.kind === 'garagem',
-        blood: Boolean(target) && event.type !== 'heal', healing: event.type === 'heal', ranged, time,
+        x: point.x, y: point.y,
+        blood: Boolean(target) && event.type !== 'heal', healing: event.type === 'heal', time,
       });
     },
     ground(drawCorpse) {
@@ -113,23 +124,43 @@ export function createBattleEffects(context, audio, baseX) {
     },
     foreground() {
       context.save();
+      for (const projectile of projectiles) {
+        const progress = Math.min(1, Math.max(0, (time - projectile.time) / projectile.duration));
+        const destination = anchors.impact(projectile.target);
+        const x = projectile.from.x + (destination.x - projectile.from.x) * progress;
+        const y = projectile.from.y + (destination.y - projectile.from.y) * progress;
+        context.save();
+        context.translate(x, y);
+        context.rotate(Math.atan2(destination.y - projectile.from.y, destination.x - projectile.from.x));
+        if (projectile.paper) {
+          context.fillStyle = '#fff2ca';
+          context.strokeStyle = '#806d49';
+          context.lineWidth = 0.8;
+          context.beginPath();
+          context.moveTo(5, 0);
+          context.lineTo(-4, -3);
+          context.lineTo(-2, 0);
+          context.lineTo(-4, 3);
+          context.closePath();
+          context.fill();
+          context.stroke();
+        } else {
+          context.strokeStyle = projectile.magic ? '#a4f2f4' : '#ffdf8a';
+          context.lineWidth = 1.5;
+          context.beginPath();
+          context.moveTo(-8, 0);
+          context.lineTo(0, 0);
+          context.stroke();
+          context.fillStyle = projectile.magic ? '#deffff' : '#ffe8a1';
+          context.beginPath();
+          context.arc(0, 0, projectile.magic ? 3 : 1.7, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+      }
       for (const hit of hits) {
         const age = time - hit.time;
         context.globalAlpha = 1 - age / 0.32;
-        if (hit.ranged && age < 0.12) {
-          context.strokeStyle = hit.magic ? '#a7e8ee' : '#ffd884';
-          context.lineWidth = 2;
-          context.beginPath();
-          context.moveTo(hit.fromX, hit.fromY);
-          context.lineTo(hit.x, hit.y);
-          context.stroke();
-          if (hit.magic) {
-            context.fillStyle = '#dbfbff';
-            context.beginPath();
-            context.arc(hit.x, hit.y, 4, 0, Math.PI * 2);
-            context.fill();
-          }
-        }
         const spread = reducedMotion ? 0 : age * 45;
         context.fillStyle = hit.healing ? '#a7efaa' : hit.blood ? '#a22e28' : '#f9daa1';
         for (let index = 0; index < 5; index++) {

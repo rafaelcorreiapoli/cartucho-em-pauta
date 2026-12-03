@@ -80,6 +80,8 @@ const RAIDERS = { hp: 24, damage: 8, range: 18, speed: 54 };
 const HEAVY = { hp: 66, damage: 17, range: 24, speed: 39 };
 export const BASE_X = 86;
 export const FIELD_WIDTH = 960;
+export const ATTACK_DURATION = 0.28;
+export const ATTACK_CONTACT = ATTACK_DURATION / 2;
 
 export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esquerda', collisions = true) {
   const bonuses = campaignBonuses(upgrades);
@@ -88,7 +90,7 @@ export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esque
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold,
     plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: 0 } : null),
     wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
-    allies: [], enemies: [], elapsed: 0, nextId: 0,
+    allies: [], enemies: [], projectiles: [], elapsed: 0, nextId: 0, nextShot: 0,
   };
 }
 
@@ -158,7 +160,7 @@ function updateWave(state, dt) {
     }
     return;
   }
-  if (state.enemies.length) return;
+  if (state.enemies.length || state.projectiles.length) return;
   const waves = PHASES[state.phase].waves;
   state.nextWave -= dt;
   if (state.nextWave > 0) return;
@@ -170,11 +172,70 @@ function updateWave(state, dt) {
   state.nextWave = 5;
 }
 
+function applyHit(state, attack, emit) {
+  const { fighter, target, direction, damage, shot } = attack;
+  if (!target || target.hp <= 0) return;
+  const opponents = direction === 1 ? state.enemies : state.allies;
+  const targets = fighter.radius ? opponents.filter(opponent =>
+    opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions ? opponent.y - target.y : 0) <= fighter.radius) : [target];
+  for (const victim of targets) {
+    victim.hp -= damage;
+    emit?.({ type: 'hit', fighter, target: victim, shot });
+    if (victim.hp > 0) continue;
+    const enemy = direction === 1;
+    const gold = enemy ? (victim.kind === 'heavy' ? 14 : 8) : 0;
+    state.gold += gold;
+    emit?.({ type: 'death', target: victim, enemy, gold });
+  }
+}
+
+function releaseAttack(state, fighter, attack, direction, emit, hitBase) {
+  const { target } = attack;
+  if (target && target.hp <= 0) return;
+  const ranged = fighter.range >= 50 && target;
+  const duration = ranged ? Math.max(0.08, Math.hypot(target.x - fighter.x, target.y - fighter.y) / 420) : 0;
+  const shot = state.nextShot++;
+  const damage = fighter.damage * (fighter.charged ? 1 : (fighter.charge ?? 1));
+  fighter.charged = true;
+  emit?.({ type: 'attack', fighter, target, duration, shot });
+  if (!target) {
+    hitBase(damage);
+    emit?.({ type: 'base', fighter });
+  } else if (ranged) {
+    state.projectiles.push({ fighter, target, direction, damage, remaining: duration, shot });
+  } else {
+    applyHit(state, { fighter, target, direction, damage, shot }, emit);
+  }
+}
+
+function updateProjectiles(state, dt, emit) {
+  state.projectiles = state.projectiles.filter(projectile => {
+    projectile.remaining -= dt;
+    if (projectile.remaining > 0) return true;
+    applyHit(state, projectile, emit);
+    emit?.({ type: 'impact', shot: projectile.shot });
+    return false;
+  });
+}
+
 function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) {
   for (const fighter of units) {
     if (fighter.hp <= 0) continue;
     fighter.cooldown -= dt;
     fighter.swing = Math.max(0, fighter.swing - dt);
+    if (fighter.pendingAttack) {
+      fighter.moving = false;
+      fighter.pendingAttack.remaining -= dt;
+      if (fighter.pendingAttack.remaining <= 0) {
+        releaseAttack(state, fighter, fighter.pendingAttack, direction, emit, hitBase);
+        fighter.pendingAttack = null;
+      }
+      continue;
+    }
+    if (fighter.swing > 0) {
+      fighter.moving = false;
+      continue;
+    }
     let target;
     let distance = Infinity;
     for (const opponent of opponents) {
@@ -196,27 +257,9 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
       fighter.y += vertical / travel * movement;
     } else if (fighter.cooldown <= 0 && (target || hitBase)) {
       fighter.cooldown = fighter.attackInterval ?? 0.9;
-      fighter.swing = 0.28;
+      fighter.swing = ATTACK_DURATION;
       fighter.direction = Math.sign(gap) || direction;
-      if (!target) {
-        hitBase(fighter.damage);
-        emit?.({ type: 'base', fighter });
-        continue;
-      }
-      const damage = fighter.damage * (fighter.charged ? 1 : (fighter.charge ?? 1));
-      fighter.charged = true;
-      const targets = fighter.radius ? opponents.filter(opponent =>
-        opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions ? opponent.y - target.y : 0) <= fighter.radius) : [target];
-      for (const victim of targets) {
-        victim.hp -= damage;
-        emit?.({ type: 'hit', fighter, target: victim });
-        if (victim.hp <= 0) {
-          const enemy = direction === 1;
-          const gold = enemy ? (victim.kind === 'heavy' ? 14 : 8) : 0;
-          state.gold += gold;
-          emit?.({ type: 'death', target: victim, enemy, gold });
-        }
-      }
+      fighter.pendingAttack = { target, remaining: ATTACK_CONTACT };
     }
   }
 }
@@ -226,6 +269,7 @@ export function step(state, dt, emit) {
   state.elapsed += dt;
   updateWave(state, dt);
   if (state.status !== 'battle') return;
+  updateProjectiles(state, dt, emit);
   const { bonuses } = state;
   for (const plot of state.plots) {
     if (!plot) continue;
@@ -251,7 +295,7 @@ export function step(state, dt, emit) {
     if (!wounded) continue;
     wounded.hp = Math.min(wounded.maxHp, wounded.hp + healer.heal);
     healer.cooldown = healer.attackInterval;
-    healer.swing = 0.28;
+    healer.swing = ATTACK_DURATION;
     emit?.({ type: 'heal', fighter: healer, target: wounded });
   }
   fight(state, state.allies, state.enemies, 674, 1, dt, emit);
@@ -263,7 +307,7 @@ export function step(state, dt, emit) {
   state.allies = state.allies.filter(ally => ally.hp > 0);
   if (state.hp === 0) {
     state.status = 'defeat';
-  } else if (state.wave === state.clearedWaves && !state.queue.length && !state.enemies.length) {
+  } else if (state.wave === state.clearedWaves && !state.queue.length && !state.enemies.length && !state.projectiles.length) {
     state.clearedWaves++;
     state.souls++;
     if (state.clearedWaves === PHASES[state.phase].waves.length) {
