@@ -132,7 +132,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         if (event.duration) {
           projectiles.push({
             from: anchors.launch(fighter), target, duration: event.duration, time,
-            shot: event.shot, magic: fighter.kind === 'garagem', paper: fighter.kind === 'vigia',
+            shot: event.shot, kind: fighter.kind,
           });
         }
         return;
@@ -170,29 +170,33 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         context.save();
         context.translate(x, y);
         context.rotate(Math.atan2(destination.y - projectile.from.y, destination.x - projectile.from.x));
-        if (projectile.paper) {
-          context.fillStyle = '#fff2ca';
-          context.strokeStyle = '#806d49';
-          context.lineWidth = 0.8;
+        if (projectile.kind === 'vigia' || projectile.kind === 'shooter') {
+          context.strokeStyle = '#e2c58a';
+          context.lineWidth = 1.3;
           context.beginPath();
-          context.moveTo(5, 0);
-          context.lineTo(-4, -3);
-          context.lineTo(-2, 0);
-          context.lineTo(-4, 3);
-          context.closePath();
-          context.fill();
+          context.moveTo(-8, 0); context.lineTo(5, 0);
+          context.moveTo(-7, -2); context.lineTo(-4, 0); context.lineTo(-7, 2);
           context.stroke();
+          context.fillStyle = '#ddd7bc';
+          context.beginPath();
+          context.moveTo(7, 0); context.lineTo(3, -2); context.lineTo(3, 2);
+          context.fill();
+        } else if (projectile.kind === 'rede') {
+          context.fillStyle = '#8d8880';
+          context.strokeStyle = '#38352e';
+          context.lineWidth = 1;
+          context.beginPath();
+          context.ellipse(0, 0, 3, 2.3, .4, 0, Math.PI * 2);
+          context.fill(); context.stroke();
         } else {
-          context.strokeStyle = projectile.magic ? '#a4f2f4' : '#ffdf8a';
+          const color = projectile.kind === 'garagem' ? '#ffe7a3' : '#b8d5ff';
+          context.strokeStyle = color;
           context.lineWidth = 1.5;
           context.beginPath();
-          context.moveTo(-8, 0);
-          context.lineTo(0, 0);
-          context.stroke();
-          context.fillStyle = projectile.magic ? '#deffff' : '#ffe8a1';
+          context.moveTo(-8, 0); context.lineTo(0, 0); context.stroke();
+          context.fillStyle = color;
           context.beginPath();
-          context.arc(0, 0, projectile.magic ? 3 : 1.7, 0, Math.PI * 2);
-          context.fill();
+          context.arc(0, 0, 2.6, 0, Math.PI * 2); context.fill();
         }
         context.restore();
       }

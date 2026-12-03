@@ -105,7 +105,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       context.strokeStyle = border;
       context.lineWidth = 1;
       context.stroke();
-      const art = images.get(node.art);
+      const art = images.get(key);
       if (art?.complete && art.naturalWidth) {
         context.globalAlpha = locked ? 0.4 : 1;
         context.drawImage(art, x - 36, y - 37, 72, 72);
@@ -142,12 +142,11 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
 
   document.fonts.ready.then(draw);
 
-  for (const [, node] of entries) {
-    if (images.has(node.art)) continue;
+  for (const [key] of entries) {
     const image = new Image();
     image.addEventListener('load', draw);
-    image.src = './arte/' + node.art + '.webp';
-    images.set(node.art, image);
+    image.src = './arte/talentos/' + key + '.webp';
+    images.set(key, image);
   }
 
   new ResizeObserver(() => {

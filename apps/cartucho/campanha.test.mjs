@@ -1,6 +1,6 @@
 import { rewardSize } from './public/jogar/campanha/batalha.mjs';
 import { fitTreeCamera } from './public/jogar/campanha/arvore.mjs';
-import { BASIC_SPRITES, EXPANDED_MELEE, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
+import { UNIT_SPRITES, RIGHT_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -29,38 +29,6 @@ test('a breach ends the phase without granting an upgrade', () => {
   assert.equal(advance(phase).phase, phase.phase);
 });
 
-test('all waves must be repelled and upgrades carry over between phases', () => {
-  let phase = startPhase();
-  const plan = [['treino', 'logistica'], ['reserva'], ['convocacao'], ['vanguarda'], ['elite']];
-  for (let index = 0; index < PHASES.length; index++) {
-    assert.equal(phase.phase, index);
-    phase.status = 'battle';
-    assert.equal(build(phase, 1, 'vigia'), true);
-    for (let tick = 0; tick < 6000 && phase.status === 'battle'; tick++) {
-      const slot = phase.plots.indexOf(null);
-      if (slot !== -1) build(phase, slot, slot % 3 === 0 ? 'garagem' : 'quartel');
-      step(phase, 0.05);
-    }
-    assert.equal(phase.wave, PHASES[index].waves.length - 1);
-    assert.equal(phase.queue.length, 0);
-    assert.equal(phase.enemies.length, 0);
-    assert.ok(phase.hp > 0);
-    if (index < PHASES.length - 1) {
-      assert.equal(phase.status, 'intermission');
-      for (const upgrade of plan[index]) {
-        assert.equal(buyUpgrade(phase, upgrade), true);
-        assert.equal(buyUpgrade(phase, upgrade), false);
-      }
-      const remaining = phase.souls;
-      phase = advance(phase);
-      assert.equal(phase.souls, remaining);
-      assert.equal(phase.upgrades.length, index + 2);
-      assert.equal(phase.plots.filter(Boolean).length, 1);
-    }
-  }
-  assert.equal(phase.status, 'victory');
-  assert.equal(advance(phase), phase);
-});
 
 test('only enemy defeats earn gold and the death event reports the credited amount', () => {
   const phase = startPhase();
@@ -84,7 +52,7 @@ test('the skill tree requires the previous node, enough souls, and a break in ba
   assert.equal(buyUpgrade(phase, 'cidadela'), false);
   assert.equal(buyUpgrade(phase, 'muralha'), true);
   assert.equal(phase.souls, 8);
-  assert.equal(phase.hp, 200);
+  assert.equal(phase.hp, 240);
   phase.status = 'battle';
   assert.equal(buyUpgrade(phase, 'bastiao'), false);
   phase.status = 'defeat';
@@ -92,7 +60,7 @@ test('the skill tree requires the previous node, enough souls, and a break in ba
   assert.equal(buyUpgrade(phase, 'cidadela'), true);
   assert.equal(buyUpgrade(phase, 'cidadela'), false);
   assert.equal(phase.souls, 0);
-  assert.equal(advance(phase).hp, 440);
+  assert.equal(advance(phase).hp, 480);
 });
 
 test('upgrading a building spends gold and increases its next batch up to level three', () => {
@@ -109,7 +77,7 @@ test('upgrading a building spends gold and increases its next batch up to level 
   assert.equal(upgradeBuilding(phase, 0), true);
   assert.equal(upgradeBuilding(phase, 0), false);
   assert.equal(phase.plots[0].level, 3);
-  for (let tick = 0; tick < 70; tick++) step(phase, 0.05);
+  for (let tick = 0; tick < 86; tick++) step(phase, 0.05);
   assert.equal(phase.allies.length, 5);
 });
 
@@ -139,25 +107,26 @@ test('political factions retain equivalent stats and their selection survives re
   assert.equal(retry.souls, 3);
 });
 
-test('new production buildings require their unlock and recruit the corresponding troop', () => {
+test('the parish recruits pastors and healing lands on the blessing frame', () => {
   const phase = startPhase(0, [], 12);
   phase.gold = 500;
-  assert.equal(build(phase, 1, 'saude'), false);
-  assert.equal(buyUpgrade(phase, 'muralha'), true);
-  assert.equal(buyUpgrade(phase, 'organizacao'), true);
+  assert.equal(build(phase, 1, 'garagem'), true);
   assert.equal(buyUpgrade(phase, 'saude'), true);
-  assert.equal(build(phase, 1, 'saude'), true);
   phase.status = 'battle';
-  step(phase, 0.05);
-  const medic = phase.allies.find(unit => unit.kind === 'saude');
-  assert.ok(medic.heal > 0);
+  phase.nextWave = 100;
+  step(phase, .05);
+  const pastor = phase.allies.find(unit => unit.kind === 'garagem');
   const wounded = phase.allies.find(unit => unit.kind === 'quartel');
   wounded.hp = 5;
-  medic.cooldown = 0;
+  pastor.cooldown = 0;
   const events = [];
-  step(phase, 0.05, event => events.push(event));
+  step(phase, .05, event => events.push(event));
+  assert.equal(wounded.hp, 5);
+  assert.equal(events.some(event => event.type === 'heal'), false);
+  for (let tick = 0; tick < 3; tick++) step(phase, .05, event => events.push(event));
   assert.ok(wounded.hp > 5);
-  assert.ok(events.some(event => event.type === 'heal'));
+  assert.equal(events.filter(event => event.type === 'heal').length, 1);
+  assert.equal(spriteCell(UNIT_SPRITES.garagem, pastor, phase.elapsed).column, 2);
 });
 
 test('area attacks reward each defeated enemy once and leave targets outside the radius alive', () => {
@@ -171,7 +140,7 @@ test('area attacks reward each defeated enemy once and leave targets outside the
   }));
   const events = [];
   for (let tick = 0; tick < 12; tick++) step(phase, 0.05, event => events.push(event));
-  assert.equal(phase.gold, 91);
+  assert.equal(phase.gold, 83);
   assert.equal(events.filter(event => event.type === 'death').length, 2);
   assert.equal(phase.enemies.length, 1);
   assert.equal(phase.enemies[0].id, 602);
@@ -187,9 +156,9 @@ test('a street mobilization troop applies its charge only on the first strike', 
   for (let tick = 0; tick < 3; tick++) step(phase, 0.05);
   assert.equal(target.hp, 300);
   step(phase, 0.05);
-  assert.equal(target.hp, 264);
-  for (let tick = 0; tick < 24; tick++) step(phase, 0.05);
-  assert.equal(target.hp, 249);
+  assert.ok(Math.abs(target.hp - 276.2) < .001);
+  for (let tick = 0; tick < 34; tick++) step(phase, 0.05);
+  assert.ok(Math.abs(target.hp - 259.2) < .001);
 });
 
 test('every new talent is reachable and every production building has a valid troop and unlock', () => {
@@ -253,21 +222,20 @@ test('talent connections never cross and stay clear of other nodes and their lab
   }
 });
 
-test('sprite sequences keep both factions and all death frames inside their atlas cells', () => {
-  for (const sprite of [...Object.values(BASIC_SPRITES), EXPANDED_MELEE]) {
-    for (const red of [true, false]) {
-      const row = red ? 0 : 2;
-      assert.equal(spriteCell(sprite, { id: 0, swing: 0 }, 0, red).row, row);
-      assert.deepEqual(spriteCell(sprite, { id: 0, swing: 0.28 }, 0, red), { column: 0, row: row + 1 });
-      const death = spriteCell(sprite, { id: 0, swing: 0 }, 0, red, 1);
-      assert.deepEqual(death, { column: sprite.columns - 1, row: row + 1 });
-      assert.equal(spriteCell(sprite, { id: 0, swing: 0 }, .61, red).column, 0);
+test('all seven atlases have eight walk, four attack and four death frames', () => {
+  assert.equal(Object.keys(UNIT_SPRITES).length, 7);
+  for (const sprite of Object.values(UNIT_SPRITES)) {
+    const walk = new Set();
+    for (let index = 0; index < 8; index++) {
+      const cell = spriteCell(sprite, { id: 0, swing: 0 }, index * .08);
+      walk.add(cell.row * 4 + cell.column);
     }
+    assert.deepEqual([...walk], [0,1,2,3,4,5,6,7]);
+    assert.deepEqual(spriteCell(sprite, { id: 0, swing: .28 }, 0), { column: 0, row: 2 });
+    assert.deepEqual(spriteCell(sprite, { id: 0, swing: .14 }, 0), { column: 2, row: 2 });
+    assert.deepEqual(spriteCell(sprite, { id: 0, swing: 0 }, 0, 1), { column: 3, row: 3 });
+    assert.deepEqual(spriteCell(sprite, { id: 0, swing: 0, moving: false }, 100), { column: 0, row: 0 });
   }
-  const base = spriteCell(BASIC_SPRITES.quartel, { id: 0, swing: 0 }, .08, true);
-  const expanded = spriteCell(EXPANDED_MELEE, { id: 0, swing: 0 }, .08, true);
-  assert.equal(base.column, 0);
-  assert.equal(expanded.column, 1);
 });
 
 test('ranged attacks release on the attack frame and hit only after projectile travel', () => {
@@ -288,10 +256,10 @@ test('ranged attacks release on the attack frame and hit only after projectile t
   const attack = events.find(event => event.type === 'attack');
   assert.ok(attack.duration > 0);
   assert.equal(target.hp, 100);
-  assert.equal(spriteCell(BASIC_SPRITES.vigia, fighter, phase.elapsed, true).column, 1);
+  assert.equal(spriteCell(UNIT_SPRITES.vigia, fighter, phase.elapsed).column, 2);
   assert.equal(phase.projectiles.length, 1);
   while (phase.projectiles.length) step(phase, 0.05, emit);
-  assert.equal(target.hp, 87);
+  assert.equal(target.hp, 84);
   assert.equal(events.filter(event => event.type === 'hit').length, 1);
   const forward = attackAnchor(fighter, 0.7);
   fighter.direction = -1;
@@ -322,4 +290,62 @@ test('gold feedback grows with the reward and stays within subtle size limits', 
   assert.ok(rewardSize(14) > rewardSize(8));
   assert.ok(rewardSize(100) > rewardSize(14));
   assert.equal(rewardSize(100000), 15);
+});
+
+test('professor magic slows nearby enemies without affecting distant enemies', () => {
+  const phase = startPhase();
+  phase.status = 'battle';
+  phase.nextWave = 100;
+  phase.plots = [];
+  phase.allies = [{ ...UNITS.gabinete, kind: 'gabinete', id: 50, x: 100, y: 250, cooldown: 0, swing: 0 }];
+  phase.enemies = [200, 215, 270].map((x, index) => ({ kind: 'raider', id: 60 + index, x, y: 250, hp: 100, speed: 0, damage: 0, cooldown: 100, swing: 0 }));
+  for (let tick = 0; tick < 12; tick++) step(phase, .05);
+  assert.ok(phase.enemies[0].slowRemaining > 0);
+  assert.ok(phase.enemies[1].slowRemaining > 0);
+  assert.equal(phase.enemies[2].slowRemaining, 0);
+  assert.equal(phase.enemies[2].hp, 100);
+});
+
+test('every unit, building and talent has a distinct packaged artwork', async () => {
+  const { access } = await import('node:fs/promises');
+  assert.equal(Object.keys(BUILDINGS).length, 7);
+  assert.equal(new Set(Object.values(BUILDINGS).map(building => building.art)).size, 7);
+  for (const kind of Object.keys(BUILDINGS)) {
+    assert.ok(UNIT_SPRITES[kind]);
+    await access(new URL('./public/jogar/campanha/arte/' + UNIT_SPRITES[kind].file, import.meta.url));
+    await access(new URL('./public/jogar/campanha/arte/' + BUILDINGS[kind].art + '.webp', import.meta.url));
+  }
+  for (const key of Object.keys(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/talentos/' + key + '.webp', import.meta.url));
+});
+
+test('two funded strategies can finish the campaign while an idle defense fails', async () => {
+  const { simulateCampaign } = await import('./validation/balance.mjs');
+  for (const strategy of ['mixed', 'frontline']) {
+    const phases = simulateCampaign(strategy);
+    assert.equal(phases.length, PHASES.length, strategy);
+    assert.equal(phases.at(-1).status, 'victory', strategy);
+    for (const phase of phases) {
+      assert.ok(phase.hp > 0);
+      assert.ok(phase.fallenAllies > 0, 'Victory should still require replacing fallen troops');
+      assert.equal(phase.waves.length, 3);
+      assert.deepEqual(phase.waves.map(wave => wave.last), [false, false, true]);
+    }
+  }
+  const idle = simulateCampaign('mixed', { idle: true });
+  assert.equal(idle.length, 1);
+  assert.equal(idle[0].status, 'defeat');
+});
+
+
+test('opposing troops use the existing cartoon atlases with valid animation cells', () => {
+  for (const kind of [...Object.keys(UNITS), 'raider', 'heavy', 'shooter']) {
+    assert.ok(Object.values(RIGHT_SPRITES).includes(unitSprite(kind, false)));
+    assert.ok(Object.values(UNIT_SPRITES).includes(unitSprite(kind, true)));
+    for (const age of [undefined, 0, .3, 1]) {
+      const sheet = unitSprite(kind, false);
+      const cell = spriteCell(sheet, { id: 0, swing: .14 }, .5, age);
+      assert.ok(cell.column >= 0 && cell.column < sheet.columns);
+      assert.ok(cell.row >= 0 && cell.row < sheet.rows);
+    }
+  }
 });
