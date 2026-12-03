@@ -4,21 +4,25 @@ import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, atta
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILDINGS, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
-test('construction spends gold once and waits the full ten-second cycle', () => {
-  const phase = startPhase();
-  assert.equal(BUILDINGS.quartel.interval, 10);
+test('buildings join the next global cycle and spawn in their grid formation', () => {
+  const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
+  assert.equal(productionInterval(startPhase()), 10);
+  assert.equal(productionInterval(phase), 9);
   assert.equal(build(phase, 0, 'quartel'), false);
   assert.equal(build(phase, -1, 'quartel'), false);
-  assert.equal(build(phase, 1, 'quartel'), true);
-  assert.equal(build(phase, 1, 'quartel'), false);
-  assert.equal(phase.gold, 30);
   phase.status = 'battle';
-  for (let tick = 0; tick < 199; tick++) step(phase, .05);
+  for (let tick = 0; tick < 179; tick++) step(phase, .05);
   assert.equal(phase.allies.length, 0);
-  step(phase, .1);
-  assert.deepEqual(phase.allies.map(unit => unit.kind), ['quartel', 'quartel']);
+  assert.equal(build(phase, 5, 'vigia'), true);
+  assert.equal(build(phase, 5, 'vigia'), false);
+  assert.equal(phase.gold, 0);
+  step(phase, .05);
+  assert.deepEqual(phase.allies.map(unit => unit.kind), ['quartel', 'vigia']);
+  const [rear, front] = phase.allies;
+  assert.ok(rear.x + 50 < front.x);
+  assert.equal(front.y - rear.y, 29);
 });
 
 test('a breach ends the phase without granting an upgrade', () => {
@@ -75,14 +79,14 @@ test('building upgrades increase the next batch without bypassing its cycle', ()
   assert.equal(upgradeBuilding(phase, 0), false);
   step(phase, .05);
   assert.equal(phase.allies.length, 0);
-  phase.plots[0].timer = .01;
+  phase.productionElapsed = productionInterval(phase) - .01;
   step(phase, .05);
   assert.equal(phase.allies.length, 2);
   phase.gold = 60;
   assert.equal(upgradeBuilding(phase, 0), true);
   assert.equal(upgradeBuilding(phase, 0), false);
   assert.equal(phase.plots[0].level, 3);
-  phase.plots[0].timer = .01;
+  phase.productionElapsed = productionInterval(phase) - .01;
   step(phase, .05);
   assert.equal(phase.allies.length, 5);
 });
@@ -122,7 +126,7 @@ test('the parish recruits pastors and healing lands on the blessing frame', () =
   assert.equal(buyUpgrade(phase, 'saude'), true);
   phase.status = 'battle';
   phase.nextWave = 100;
-  for (const plot of phase.plots) if (plot) plot.timer = 0;
+  phase.productionElapsed = productionInterval(phase) - .01;
   step(phase, .05);
   const pastor = phase.allies.find(unit => unit.kind === 'garagem');
   const wounded = phase.allies.find(unit => unit.kind === 'quartel');
@@ -186,7 +190,7 @@ test('every new talent is reachable and every production building has a valid tr
   }
   for (const [kind, building] of Object.entries(BUILDINGS)) {
     assert.ok(UNITS[kind]);
-    assert.ok(building.interval > 0 && building.cost > 0);
+    assert.ok(building.cost > 0);
     if (building.requires) assert.ok(phase.upgrades.includes(building.requires));
   }
 });
@@ -447,7 +451,7 @@ test('saved battles resume with buildings, timers, units and attack references i
   const state=startPhase(3,['treino'],123);
   state.status='battle';
   state.wave=0; state.nextWave=100;
-  state.plots[0].level=3; state.plots[0].timer=4.7;
+  state.plots[0].level=3; state.productionElapsed=4.7;
   state.allies=[{...UNITS.quartel,id:1,kind:'quartel',x:200,y:250,maxHp:36,cooldown:.7,swing:.2}];
   state.enemies=[{...UNITS.quartel,id:2,kind:'raider',x:220,y:250,maxHp:36,cooldown:.7,swing:.2}];
   state.allies[0].pendingAttack={target:state.enemies[0],remaining:.1};
@@ -457,7 +461,7 @@ test('saved battles resume with buildings, timers, units and attack references i
   assert.equal(resumed.status,'battle');
   assert.equal(resumed.souls,123);
   assert.equal(resumed.plots[0].level,3);
-  assert.equal(resumed.plots[0].timer,4.7);
+  assert.equal(resumed.productionElapsed,4.7);
   assert.equal(resumed.allies[0].pendingAttack.target,resumed.enemies[0]);
   assert.equal(resumed.enemies[0].pendingAttack.target,resumed.allies[0]);
   assert.equal(resumed.projectiles[0].target,resumed.enemies[0]);

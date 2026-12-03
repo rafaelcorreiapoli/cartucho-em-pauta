@@ -26,15 +26,15 @@ export const UPGRADES = {
   preciso: { name: 'Na ponta da língua', description: '+20% de dano das tropas', cost: 80, damage: 0.2, art: 'vigia', category: 'gerais', x: 840, y: -1510, requires: ['treino'] },
   companhia: { name: 'Fechados com a base', description: '+25% de vida e +15% de dano das tropas', cost: 2200, troopHealth: 0.25, damage: 0.15, art: 'vigia', category: 'gerais', x: 560, y: -2230, requires: ['elite', 'preciso'] },
 
-  logistica: { name: 'Chama no grupo', description: 'Intervalo de recrutamento 10% menor', cost: 25, interval: 0.9, art: 'garagem', category: 'mobilizacao', x: 0, y: 1150, requires: [] },
+  logistica: { name: 'Chama no grupo', description: 'Ciclo global de produção 10% mais curto', cost: 25, interval: 0.9, art: 'garagem', category: 'mobilizacao', x: 0, y: 1150, requires: [] },
   reserva: { name: 'Fundo do cafezinho', description: '+30 de ouro no início da fase', cost: 60, gold: 30, art: 'garagem', category: 'mobilizacao', x: 280, y: 1510, requires: ['logistica'] },
-  convocacao: { name: 'Todo mundo na rua', description: 'Intervalo de recrutamento mais 15% menor', cost: 1200, interval: 0.85, art: 'garagem', category: 'mobilizacao', x: 280, y: 1870, requires: ['reserva'] },
+  convocacao: { name: 'Todo mundo na rua', description: 'Ciclo global de produção 15% mais curto', cost: 1200, interval: 0.85, art: 'garagem', category: 'mobilizacao', x: 280, y: 1870, requires: ['reserva'] },
   depositos: { name: 'Vaquinha da base', description: '+25 de ouro no início da fase', cost: 65, gold: 25, art: 'garagem', category: 'mobilizacao', x: -280, y: 1510, requires: ['logistica'] },
-  corredores: { name: 'Excursão para Brasília', description: 'Intervalo de recrutamento 10% menor e +40 de ouro inicial', cost: 2200, interval: 0.9, gold: 40, art: 'garagem', category: 'mobilizacao', x: 0, y: 2230, requires: ['convocacao', 'rua'] },
+  corredores: { name: 'Excursão para Brasília', description: 'Ciclo global de produção 10% mais curto e +40 de ouro inicial', cost: 2200, interval: 0.9, gold: 40, art: 'garagem', category: 'mobilizacao', x: 0, y: 2230, requires: ['convocacao', 'rua'] },
 
   comando: { name: 'Acordão de emergência', description: '+80 de vida da base e +30% de dano das tropas', cost: 3500, health: 80, damage: 0.3, art: 'vigia', category: 'gerais', x: 0, y: -2590, requires: ['perimetro', 'companhia'] },
   retaguarda: { name: 'Apoio nos bastidores', description: '+25% de vida das tropas e +45 de ouro inicial', cost: 3500, troopHealth: 0.25, gold: 45, art: 'garagem', category: 'mobilizacao', x: 0, y: 2950, requires: ['buzina', 'mutirao'] },
-  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e intervalo de recrutamento 10% menor', cost: 5000, health: 150, interval: 0.9, art: 'quartel', category: 'gerais', x: 280, y: -2950, requires: ['comando', 'disciplina'] },
+  coalizao: { name: 'Grande coalizão', description: '+150 de vida da base e ciclo global de produção 10% mais curto', cost: 5000, health: 150, interval: 0.9, art: 'quartel', category: 'gerais', x: 280, y: -2950, requires: ['comando', 'disciplina'] },
   organizacao: { name: 'Carteirinha carimbada', description: 'Libera a Sede do Sindicato e os sindicalistas', cost: 75, unlock: 'escudo', art: 'quartel', category: 'melee', x: -996, y: -575, requires: [] },
   saude: { name: 'Cuidado da comunidade', description: '+30% de cura dos pastores', cost: 30, unitKind: 'garagem', unitHeal: .3, art: 'vigia', category: 'suporte', x: -996, y: 575, requires: [] },
   rede: { name: 'Autodefesa da ocupação', description: 'Libera a Ocupação Urbana e o Black Bloc', cost: 1300, unlock: 'rede', art: 'vigia', category: 'ranged', x: 1308, y: -755, requires: ['auditorio'] },
@@ -85,6 +85,11 @@ const HEAVY = { hp: 85, damage: 14, range: 24, radius: 20, speed: 36, attackInte
 const SHOOTERS = { hp: 24, damage: 9, range: 145, speed: 43, attackInterval: 1.4 };
 export const KILL_GOLD = { raider: 4, heavy: 9, shooter: 6 };
 export const BASE_X = 86;
+export const BASE_PRODUCTION_CYCLE = 10;
+
+export function productionInterval(state) {
+  return BASE_PRODUCTION_CYCLE * state.bonuses.interval;
+}
 export const FIELD_WIDTH = 960;
 export const ATTACK_DURATION = 0.28;
 export const ATTACK_CONTACT = ATTACK_DURATION / 2;
@@ -94,7 +99,8 @@ export function startPhase(phase = 0, upgrades = [], souls = 0, faction = 'esque
   return {
     phase, collisions, faction: Object.hasOwn(FACTIONS, faction) ? faction : 'esquerda', upgrades: [...upgrades], souls, bonuses, status: 'ready',
     hp: bonuses.health, maxHp: bonuses.health, gold: bonuses.gold + phase * 35,
-    plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1, timer: BUILDINGS.quartel.interval * bonuses.interval } : null),
+    productionElapsed: 0,
+    plots: Array.from({ length: 15 }, (_, i) => i === 0 ? { kind: 'quartel', level: 1 } : null),
     wave: -1, clearedWaves: 0, nextWave: 12, queue: [], spawnTimer: 0,
     allies: [], enemies: [], projectiles: [], elapsed: 0, nextId: 0, nextShot: 0,
   };
@@ -109,7 +115,7 @@ export function build(state, slot, kind) {
   if (!building || !['ready', 'battle'].includes(state.status) ||
       !Number.isInteger(slot) || state.plots[slot] !== null || !buildingUnlocked(state, kind) || state.gold < constructionCost(state, kind)) return false;
   state.gold -= constructionCost(state, kind);
-  state.plots[slot] = { kind, level: 1, timer: building.interval * state.bonuses.interval };
+  state.plots[slot] = { kind, level: 1 };
   return true;
 }
 
@@ -310,6 +316,25 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
   }
 }
 
+function recruit(state) {
+  const { bonuses } = state;
+  for (const [slot, plot] of state.plots.entries()) {
+    if (!plot) continue;
+    const recruits = Math.min(plot.level, 100 - state.allies.length);
+    for (let index = 0; index < recruits; index++) {
+      const ally = unit(state, UNITS[plot.kind], plot.kind, BASE_X + 18 + (slot % 3) * 28);
+      ally.y = 179 + Math.floor(slot / 3) * 29 + (index - (recruits - 1) / 2) * 10;
+      const specific = bonuses.units[plot.kind] ?? { damage: 1, health: 1, heal: 1 };
+      ally.damage *= bonuses.damage * specific.damage;
+      ally.hp *= bonuses.troopHealth * specific.health;
+      ally.maxHp = ally.hp;
+      ally.attackInterval /= bonuses.attackSpeed;
+      if (ally.heal) ally.heal *= specific.heal;
+      state.allies.push(ally);
+    }
+  }
+}
+
 export function step(state, dt, emit) {
   if (state.status !== 'battle') return;
   state.elapsed += dt;
@@ -324,23 +349,11 @@ export function step(state, dt, emit) {
       state.queue.push('raider', 'raider', 'heavy');
     }
   }
-  const { bonuses } = state;
-  for (const plot of state.plots) {
-    if (!plot) continue;
-    plot.timer -= dt;
-    if (plot.timer > 0 || state.allies.length >= 100) continue;
-    plot.timer = BUILDINGS[plot.kind].interval * bonuses.interval;
-    const recruits = Math.min(plot.level, 100 - state.allies.length);
-    for (let index = 0; index < recruits; index++) {
-      const ally = unit(state, UNITS[plot.kind], plot.kind, BASE_X + 18);
-      const specific = bonuses.units[plot.kind] ?? { damage: 1, health: 1, heal: 1 };
-      ally.damage *= bonuses.damage * specific.damage;
-      ally.hp *= bonuses.troopHealth * specific.health;
-      ally.maxHp = ally.hp;
-      ally.attackInterval /= bonuses.attackSpeed;
-      if (ally.heal) ally.heal *= specific.heal;
-      state.allies.push(ally);
-    }
+  state.productionElapsed += dt;
+  const interval = productionInterval(state);
+  while (state.productionElapsed + 1e-8 >= interval) {
+    state.productionElapsed = Math.max(0, state.productionElapsed - interval);
+    recruit(state);
   }
   fight(state, state.allies, state.enemies, FIELD_WIDTH - 16, 1, dt, emit);
   fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, damage => {

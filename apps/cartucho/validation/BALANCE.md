@@ -4,17 +4,17 @@ Cada fase tem três hordas. Mamãe Falei, Pablo Marçal e Jair Bolsonaro entram 
 
 ## Produção
 
-| Unidade | Ouro | Ciclo base | Vida | Dano | Alcance |
-|---|---:|---:|---:|---:|---:|
-| Estudante da Federal | 45 | 10 s | 36 | 10 | 22 |
-| Arqueiro Indígena | 75 | 13 s | 22 | 16 | 160 |
-| Pastor da Paróquia | 110 | 18 s | 30 | 0 | 120 |
-| Sindicalista | 90 | 17 s | 135 | 8 | 24 |
-| Brigadista do MST | 105 | 17 s | 56 | 17 | 24 |
-| Black Bloc | 120 | 20 s | 27 | 15 | 115 |
-| Professor de Teoria Crítica | 175 | 25 s | 38 | 23 | 145 |
+| Unidade | Ouro | Vida | Dano | Alcance |
+|---|---:|---:|---:|---:|
+| Estudante da Federal | 45 | 36 | 10 | 22 |
+| Arqueiro Indígena | 75 | 22 | 16 | 160 |
+| Pastor da Paróquia | 110 | 30 | 0 | 120 |
+| Sindicalista | 90 | 135 | 8 | 24 |
+| Brigadista do MST | 105 | 56 | 17 | 24 |
+| Black Bloc | 120 | 27 | 15 | 115 |
+| Professor de Teoria Crítica | 175 | 38 | 23 | 145 |
 
-A primeira unidade também espera o ciclo completo. Evoluir aumenta a quantidade recrutada no próximo ciclo, sem antecipar o cronômetro. As melhorias permanentes de produção são menores que na versão anterior; mesmo combinadas deixam o Diretório acima de seis segundos por ciclo. A preparação inicial dura doze segundos.
+Todas as construções recrutam juntas a cada 10 segundos de combate. Os talentos de produção reduzem esse intervalo global. Construir ou evoluir altera o próximo lote sem reiniciar a barra. A coluna esquerda fica na retaguarda, a central no meio e a direita na frente. As cinco linhas mantêm a ordem de cima para baixo no campo. Ao retomar um save antigo, o progresso do ciclo vem do tempo de batalha salvo.
 
 ## Economia e progressão
 

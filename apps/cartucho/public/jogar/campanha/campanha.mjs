@@ -1,5 +1,5 @@
 import { campaignRecord, restoreCampaign } from './progresso.mjs';
-import { BASE_X, BUILDINGS, FACTIONS, PHASES, UPGRADES, TALENT_CATEGORIES, buildingName, unitName, buildingUnlocked, constructionCost, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
+import { BASE_X, BUILDINGS, FACTIONS, PHASES, UPGRADES, TALENT_CATEGORIES, buildingName, unitName, buildingUnlocked, constructionCost, productionInterval, advance, build, buildingUpgradeCost, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
@@ -506,6 +506,11 @@ function sync() {
   const playing = state.status === 'battle';
   const gold = Math.floor(state.gold);
   labels.health.textContent = Math.ceil(state.hp) + ' / ' + state.maxHp;
+  const cycle = productionInterval(state);
+  byId('production-bar').max = cycle;
+  byId('production-bar').value = state.productionElapsed;
+  byId('production-label').textContent = 'Produção · ' +
+    Math.max(0, cycle - state.productionElapsed).toFixed(1).replace('.', ',') + ' s';
   labels['health-bar'].max = state.maxHp;
   labels['health-bar'].value = state.hp;
   labels['health-bar'].parentElement.dataset.condition = state.hp / state.maxHp < 0.3 ? 'danger'
@@ -599,7 +604,6 @@ function sync() {
     }
     const cost = buildingUpgradeCost(plot);
     const affordable = cost !== null && gold >= cost;
-    const building = BUILDINGS[kind];
     button.classList.toggle('can-upgrade', playing && affordable);
     button.disabled = !playing || (!selected && !affordable);
     button.querySelector('.plot-level').textContent = 'Nv. ' + plot.level;
@@ -611,11 +615,8 @@ function sync() {
     const detail = cost === null ? 'Nível máximo' : 'Evoluir por ' + cost + ' de ouro';
     button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + buildingName(state.faction, kind) + ', nível ' + plot.level +
       ', ' + plot.level + ' por ciclo. ' + detail);
-    const interval = building.interval * state.bonuses.interval;
-    button.title = buildingName(state.faction, kind) + ' · ' + unitName(state.faction, kind) + ' · ' + plot.level + ' soldados a cada ' +
-      interval.toFixed(1).replace('.', ',') + ' s · ' + detail;
-    const progress = 1 - Math.min(1, Math.max(0, plot.timer / interval));
-    button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
+    button.title = buildingName(state.faction, kind) + ' · ' + unitName(state.faction, kind) +
+      ' · ' + plot.level + ' por ciclo global · ' + detail;
   }
   byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
   if (!playing) selected = null;

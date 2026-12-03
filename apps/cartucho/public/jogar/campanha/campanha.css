@@ -90,14 +90,6 @@ progress { width: 100%; height: 1.25rem; display: block; accent-color: #8baa5e; 
   opacity: 1;
   color: #f0ead6;
 }
-.plot.is-built::after {
-  content: '';
-  position: absolute;
-  inset: auto auto 0 0;
-  width: var(--recruitment, 0%);
-  height: 4px;
-  background: #b3cf7a;
-}
 .plot-caption { min-width: 0; text-align: center; font-weight: 650; }
 .plot-plus { font-size: 1.65rem; line-height: 1; color: #b49d6c; }
 .plot .building-art { width: 100%; height: 100%; min-height: 0; }
@@ -681,3 +673,6 @@ img { -webkit-user-drag: none; }
 
 .building-key { color: #ffd45d; text-decoration: underline; }
 .battle-speed button { padding-inline: .3rem; }
+
+.production-meter progress::-webkit-progress-value { background: #aa853f; }
+.production-meter progress::-moz-progress-bar { background: #aa853f; }

@@ -27,13 +27,13 @@ export const FACTIONS = {
 
 // Stable IDs preserve purchased talents from previous campaign saves.
 export const BUILDINGS = {
-  quartel: { name: 'Diretório Acadêmico', role: 'Infantaria barata', cost: 45, interval: 10, art: 'construcoes/diretorio' },
-  vigia: { name: 'Casa de Cultura Indígena', role: 'Flechas precisas de longo alcance', cost: 75, interval: 13, art: 'construcoes/casa-indigena', requires: 'auditorio' },
-  garagem: { name: 'Paróquia Popular', role: 'Cura aliados', cost: 110, interval: 18, art: 'construcoes/paroquia', requires: 'volume' },
-  escudo: { name: 'Sede do Sindicato', role: 'Linha de frente resistente', cost: 90, interval: 17, art: 'construcoes/sindicato', requires: 'organizacao' },
-  movimento: { name: 'Acampamento do MST', role: 'Golpe em área na linha de frente', cost: 105, interval: 17, art: 'construcoes/acampamento', requires: 'rua' },
-  rede: { name: 'Ocupação Urbana', role: 'Pedras em área a média distância', cost: 120, interval: 20, art: 'construcoes/ocupacao', requires: 'rede' },
-  gabinete: { name: 'Departamento de Humanas', role: 'Magia em área e lentidão', cost: 175, interval: 25, art: 'construcoes/humanas', requires: 'gabinete' },
+  quartel: { name: 'Diretório Acadêmico', role: 'Infantaria barata', cost: 45, art: 'construcoes/diretorio' },
+  vigia: { name: 'Casa de Cultura Indígena', role: 'Flechas precisas de longo alcance', cost: 75, art: 'construcoes/casa-indigena', requires: 'auditorio' },
+  garagem: { name: 'Paróquia Popular', role: 'Cura aliados', cost: 110, art: 'construcoes/paroquia', requires: 'volume' },
+  escudo: { name: 'Sede do Sindicato', role: 'Linha de frente resistente', cost: 90, art: 'construcoes/sindicato', requires: 'organizacao' },
+  movimento: { name: 'Acampamento do MST', role: 'Golpe em área na linha de frente', cost: 105, art: 'construcoes/acampamento', requires: 'rua' },
+  rede: { name: 'Ocupação Urbana', role: 'Pedras em área a média distância', cost: 120, art: 'construcoes/ocupacao', requires: 'rede' },
+  gabinete: { name: 'Departamento de Humanas', role: 'Magia em área e lentidão', cost: 175, art: 'construcoes/humanas', requires: 'gabinete' },
 };
 
 export const UNITS = {
