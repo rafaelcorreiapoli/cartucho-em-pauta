@@ -132,7 +132,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
   });
   window.addEventListener('pagehide', saveScroll);
 
-  function createCard(key) {
+  function createCard(key, previousLevel) {
     const upgrade = UPGRADES[key];
     const card = element('div', 'tree-card');
     const trigger = element('button', 'tree-talent');
@@ -145,6 +145,10 @@ export function createUpgradeTree(scroller, balance, purchase) {
     art.width = 48;
     art.height = 48;
     trigger.append(art);
+    const price = upgrade.cost.toLocaleString('pt-BR') + ' Almas';
+    const cost = element('span', 'tree-card-cost', price);
+    cost.id = 'talento-custo-' + key;
+    trigger.setAttribute('aria-describedby', cost.id);
 
     const popover = element('section', 'tree-popover');
     popover.setAttribute('popover', 'auto');
@@ -154,13 +158,14 @@ export function createUpgradeTree(scroller, balance, purchase) {
     popover.setAttribute('aria-labelledby', heading.id);
     trigger.setAttribute('aria-controls', popover.id);
     popover.append(heading, element('p', 'tree-card-effect', upgrade.description));
-    card.append(trigger, popover);
+    card.append(trigger, cost, popover);
 
     const requirements = new Map();
-    if (upgrade.requires.length) {
+    const unconnected = upgrade.requires.filter(parent => !previousLevel?.includes(parent));
+    if (unconnected.length) {
       const list = element('ul', 'tree-requirements');
       list.setAttribute('aria-label', 'Pré-requisitos');
-      for (const parent of upgrade.requires) {
+      for (const parent of unconnected) {
         const prerequisite = UPGRADES[parent];
         const text = prerequisite.name + (prerequisite.category === upgrade.category
           ? '' : ' · ' + TALENT_CATEGORIES[prerequisite.category].name);
@@ -179,7 +184,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
         list.append(item);
         requirements.set(parent, link);
       }
-      popover.append(list);
+      card.append(list);
     }
 
     const footer = element('div', 'tree-card-footer');
@@ -233,9 +238,9 @@ export function createUpgradeTree(scroller, balance, purchase) {
     overlay.setAttribute('aria-hidden', 'true');
     graph.append(overlay);
     const levels = branchLevels(category);
-    for (const keys of levels) {
+    for (const [index, keys] of levels.entries()) {
       const row = element('div', 'tree-level');
-      row.append(...keys.map(createCard));
+      row.append(...keys.map(key => createCard(key, levels[index - 1])));
       graph.append(row);
     }
     section.append(title, graph);
@@ -263,8 +268,8 @@ export function createUpgradeTree(scroller, balance, purchase) {
         else if (state.status === 'battle') reason = 'Disponível entre batalhas';
         else if (missing.size) reason = 'Faltam pré-requisitos';
         else if (state.souls < cost) reason = 'Almas insuficientes';
-        const price = cost.toLocaleString('pt-BR') + ' Almas';
-        status.textContent = bought ? reason : [price, reason].filter(Boolean).join(' · ');
+        status.textContent = reason;
+        status.hidden = !reason;
         button.setAttribute('aria-disabled', String(Boolean(reason)));
         button.textContent = bought ? 'Adquirida' : 'Comprar';
         button.setAttribute('aria-label', bought ? UPGRADES[key].name + ' adquirida' : 'Comprar ' + UPGRADES[key].name);
