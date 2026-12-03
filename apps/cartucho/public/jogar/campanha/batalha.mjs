@@ -98,6 +98,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
   let time = 0;
   let hits = [];
   let bursts = [];
+  const heals = new Map();
   let deaths = [];
   let projectiles = [];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,11 +107,15 @@ export function createBattleEffects(context, audio, baseX, anchors) {
     reset() {
       hits = [];
       bursts = [];
+      heals.clear();
       deaths = [];
       projectiles = [];
     },
     tick(dt) {
       time += dt;
+      for (const [target, startedAt] of heals) {
+        if (time - startedAt >= 1.1 || target.hp <= 0) heals.delete(target);
+      }
       bursts = bursts.filter(burst => time - burst.time < 1.1);
       hits = hits.filter(hit => time - hit.time < 0.32);
       deaths = deaths.filter(death => time - death.time < 4);
@@ -123,6 +128,10 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       }
       if (event.type === 'wave-cleared') {
         if (!event.last) audio.play('wave');
+        return;
+      }
+      if (event.type === 'heal') {
+        heals.set(event.target, time);
         return;
       }
       if (event.type === 'death') {
@@ -148,7 +157,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       const point = target ? anchors.impact(target) : { x: baseX, y: unitY(fighter) };
       hits.push({
         x: point.x, y: point.y,
-        blood: Boolean(target) && event.type !== 'heal', healing: event.type === 'heal', time,
+        blood: Boolean(target), time,
       });
     },
     ground(drawCorpse) {
@@ -243,13 +252,55 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         const age = time - hit.time;
         context.globalAlpha = 1 - age / 0.32;
         const spread = reducedMotion ? 0 : age * 45;
-        context.fillStyle = hit.healing ? '#a7efaa' : hit.blood ? '#a22e28' : '#f9daa1';
+        context.fillStyle = hit.blood ? '#a22e28' : '#f9daa1';
         for (let index = 0; index < 5; index++) {
           const angle = index * 1.8;
           context.beginPath();
           context.arc(hit.x + Math.cos(angle) * spread, hit.y + Math.sin(angle) * spread, 2.4 - age * 4, 0, Math.PI * 2);
           context.fill();
         }
+      }
+      for (const [target, startedAt] of heals) {
+        const age = time - startedAt;
+        const fade = Math.min(1, (1.1 - age) / .5);
+        context.save();
+        context.translate(target.x, unitY(target));
+        context.scale(1, anchors.verticalScale());
+        context.globalAlpha = fade * .55;
+        const aura = context.createRadialGradient(0, -14, 3, 0, -14, 22);
+        aura.addColorStop(0, '#a2ff9566');
+        aura.addColorStop(.65, '#75ef8766');
+        aura.addColorStop(1, '#75ef8700');
+        context.fillStyle = aura;
+        context.fillRect(-22, -36, 44, 44);
+        context.strokeStyle = '#95f69d';
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.ellipse(0, -2, 14, 5, 0, 0, Math.PI * 2);
+        context.stroke();
+
+        context.globalAlpha = fade;
+        context.translate(0, -38 - (reducedMotion ? 0 : age * 12));
+        context.fillStyle = '#9af58d';
+        context.strokeStyle = '#163c26';
+        context.lineWidth = 2.5;
+        context.beginPath();
+        context.moveTo(-2, -6);
+        context.lineTo(2, -6);
+        context.lineTo(2, -2);
+        context.lineTo(6, -2);
+        context.lineTo(6, 2);
+        context.lineTo(2, 2);
+        context.lineTo(2, 6);
+        context.lineTo(-2, 6);
+        context.lineTo(-2, 2);
+        context.lineTo(-6, 2);
+        context.lineTo(-6, -2);
+        context.lineTo(-2, -2);
+        context.closePath();
+        context.stroke();
+        context.fill();
+        context.restore();
       }
       for (const { target, gold, time: created } of deaths) {
         const age = time - created;
