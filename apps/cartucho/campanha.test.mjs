@@ -1,3 +1,4 @@
+import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUILDINGS, PHASES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
@@ -160,9 +161,9 @@ test('area attacks reward each defeated enemy once and leave targets outside the
   const phase = startPhase();
   phase.status = 'battle';
   phase.nextWave = 100;
-  phase.allies = [{ ...UNITS.rede, kind: 'rede', id: 500, x: 100, hp: 25, cooldown: 0, swing: 0 }];
+  phase.allies = [{ ...UNITS.rede, kind: 'rede', id: 500, x: 100, y: 250, hp: 25, cooldown: 0, swing: 0 }];
   phase.enemies = [200, 210, 250].map((x, index) => ({
-    kind: 'raider', id: 600 + index, x, hp: 10, maxHp: 10,
+    kind: 'raider', id: 600 + index, x, y: 250, hp: 10, maxHp: 10,
     damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0,
   }));
   const events = [];
@@ -177,8 +178,8 @@ test('a street mobilization troop applies its charge only on the first strike', 
   const phase = startPhase();
   phase.status = 'battle';
   phase.nextWave = 100;
-  phase.allies = [{ ...UNITS.movimento, kind: 'movimento', id: 500, x: 200, cooldown: 0, swing: 0 }];
-  const target = { kind: 'heavy', id: 600, x: 210, hp: 300, damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0 };
+  phase.allies = [{ ...UNITS.movimento, kind: 'movimento', id: 500, x: 200, y: 250, cooldown: 0, swing: 0 }];
+  const target = { kind: 'heavy', id: 600, x: 210, y: 250, hp: 300, damage: 0, speed: 0, range: 1, cooldown: 100, swing: 0 };
   phase.enemies = [target];
   step(phase, 0.05);
   assert.equal(target.hp, 264);
@@ -202,5 +203,47 @@ test('every new talent is reachable and every production building has a valid tr
     assert.ok(UNITS[kind]);
     assert.ok(building.interval > 0 && building.cost > 0);
     if (building.requires) assert.ok(phase.upgrades.includes(building.requires));
+  }
+});
+
+test('collision separates allied and opposing troops and remains optional across retries', () => {
+  const troops = [
+    { id: 1, kind: 'quartel', hp: 30, x: 200, y: 250 },
+    { id: 2, kind: 'quartel', hp: 30, x: 200, y: 250 },
+    { id: 3, kind: 'heavy', hp: 60, x: 205, y: 250 },
+  ];
+  separateTroops(troops, 86, 944);
+  for (let index = 0; index < troops.length; index++) {
+    for (const second of troops.slice(index + 1)) {
+      const first = troops[index];
+      assert.ok(Math.hypot(first.x - second.x, first.y - second.y) >= troopRadius(first) + troopRadius(second) - .1);
+    }
+  }
+  const phase = startPhase(0, [], 0, 'esquerda', false);
+  phase.status = 'defeat';
+  assert.equal(advance(phase).collisions, false);
+});
+
+test('talent connections never cross and stay clear of other nodes and their labels', () => {
+  const points = Object.values(UPGRADES);
+  const edges = Object.entries(UPGRADES).flatMap(([key, node]) =>
+    node.requires.map(parent => ({ keys: [parent, key], first: UPGRADES[parent], second: node })));
+  const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  for (let index = 0; index < edges.length; index++) {
+    const edge = edges[index];
+    for (const other of edges.slice(index + 1)) {
+      if (edge.keys.some(key => other.keys.includes(key))) continue;
+      const crosses = cross(edge.first, edge.second, other.first) * cross(edge.first, edge.second, other.second) < 0 &&
+        cross(other.first, other.second, edge.first) * cross(other.first, other.second, edge.second) < 0;
+      assert.equal(crosses, false, edge.keys.join(' → ') + ' crosses ' + other.keys.join(' → '));
+    }
+    const dx = edge.second.x - edge.first.x;
+    const dy = edge.second.y - edge.first.y;
+    for (const point of points) {
+      if (point === edge.first || point === edge.second) continue;
+      const t = Math.max(0, Math.min(1,
+        ((point.x - edge.first.x) * dx + (point.y - edge.first.y) * dy) / (dx * dx + dy * dy)));
+      assert.ok(Math.hypot(point.x - edge.first.x - t * dx, point.y - edge.first.y - t * dy) > 150);
+    }
   }
 });

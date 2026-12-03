@@ -11,7 +11,7 @@ const bounds = {
 
 export function createUpgradeGraph(canvas, { inspect, purchase }) {
   const context = canvas.getContext('2d');
-  const camera = { x: 500, y: 450 };
+  const camera = { x: UPGRADES.muralha.x + 160, y: UPGRADES.muralha.y + 180 };
   const images = new Map();
   let width = 0;
   let height = 0;

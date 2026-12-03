@@ -4,9 +4,11 @@ import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 import { createUpgradeGraph } from './arvore.mjs';
 
 const byId = id => document.getElementById(id);
+document.addEventListener('dragstart', event => event.preventDefault());
 const canvas = document.querySelector('canvas');
 const context = canvas.getContext('2d');
 const audio = createBattleAudio(byId('sound'));
+let titleOpen = true;
 const effects = createBattleEffects(context, audio, BASE_X);
 const fieldWidth = canvas.width;
 const fieldHeight = canvas.height;
@@ -45,7 +47,7 @@ function loadCampaign() {
     if (Number.isInteger(saved?.phase) && PHASES[saved.phase] &&
         Number.isSafeInteger(saved.souls) && saved.souls >= 0 &&
         Array.isArray(saved.upgrades) && saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) {
-      const phase = startPhase(saved.phase, saved.upgrades, saved.souls, saved.faction);
+      const phase = startPhase(saved.phase, saved.upgrades, saved.souls, saved.faction, saved.collisions !== false);
       if (['intermission', 'victory', 'defeat'].includes(saved.status)) {
         phase.status = saved.status;
         if (saved.status !== 'defeat') {
@@ -62,8 +64,8 @@ function loadCampaign() {
 }
 
 function saveCampaign() {
-  const { phase, upgrades, souls, status, faction } = state;
-  const checkpoint = JSON.stringify({ phase, upgrades, souls, faction, status: status === 'battle' ? 'ready' : status });
+  const { phase, upgrades, souls, status, faction, collisions } = state;
+  const checkpoint = JSON.stringify({ phase, upgrades, souls, faction, collisions, status: status === 'battle' ? 'ready' : status });
   if (checkpoint === savedCheckpoint) return;
   savedCheckpoint = checkpoint;
   try {
@@ -75,6 +77,7 @@ function saveCampaign() {
 
 function image(file) {
   const result = new Image();
+  result.draggable = false;
   result.src = './arte/' + file;
   return result;
 }
@@ -112,6 +115,7 @@ document.documentElement.addEventListener('pointerleave', () => {
 });
 window.addEventListener('blur', () => {
   pointer = undefined;
+  cancelConstruction();
   syncPreview();
 });
 
@@ -123,6 +127,9 @@ function cancelConstruction() {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') cancelConstruction();
 });
+document.addEventListener('keyup', event => {
+  if (event.key === 'Shift') cancelConstruction();
+});
 document.addEventListener('contextmenu', event => {
   if (!selected) return;
   event.preventDefault();
@@ -132,8 +139,9 @@ document.addEventListener('contextmenu', event => {
 const plots = state.plots.map((_, slot) => {
   const button = document.createElement('button');
   button.className = 'plot';
-  button.addEventListener('click', () => {
+  button.addEventListener('click', event => {
     if (state.status !== 'battle') return;
+    let placed = false;
     if (selected) {
       if (state.plots[slot]) {
         showConstructionError('Este lote já está ocupado.');
@@ -143,11 +151,24 @@ const plots = state.plots.map((_, slot) => {
         showConstructionError('Ouro insuficiente.');
         return;
       }
-      if (build(state, slot, selected)) audio.play('build');
+      if (build(state, slot, selected)) {
+        placed = true;
+        audio.play('build');
+        if (!event.shiftKey) selected = null;
+      }
     } else if (upgradeBuilding(state, slot)) {
       audio.play('build');
     }
     sync();
+    if (placed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      button.querySelector('.building-art').animate([
+        { transform: 'translateY(-52px) rotate(-9deg) scale(.8)', opacity: .3 },
+        { transform: 'translateY(4px) rotate(2deg) scale(1.12, .82)', opacity: 1, offset: .4 },
+        { transform: 'translateY(-12px) rotate(-2deg) scale(.96, 1.06)', offset: .65 },
+        { transform: 'translateY(2px) scale(1.04, .96)', offset: .83 },
+        { transform: 'translateY(0) rotate(0) scale(1)' },
+      ], { duration: 480, easing: 'ease-out' });
+    }
   });
   byId('plots').append(button);
   return button;
@@ -196,7 +217,7 @@ function reportAction(title, action) {
 for (const button of document.querySelectorAll('[data-faction]')) {
   button.addEventListener('click', () => {
     if (state.status !== 'ready') return;
-    state = startPhase(state.phase, state.upgrades, state.souls, button.dataset.faction);
+    state = startPhase(state.phase, state.upgrades, state.souls, button.dataset.faction, state.collisions);
     effects.reset();
     sync();
   });
@@ -246,18 +267,30 @@ function syncReport() {
       title.textContent = 'Base defendida';
       body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
       reportAction('Árvore de melhorias', openTree);
-      reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls, state.faction); });
+      reportAction('Jogar novamente', () => { state = startPhase(0, state.upgrades, state.souls, state.faction, state.collisions); });
       break;
   }
-  if (state.status !== 'ready' && state.status !== 'battle') {
+  if (state.status !== 'ready' && state.status !== 'battle' && !titleOpen) {
     byId('report-actions').querySelector('button:not(:disabled)').focus();
   }
 }
 
 const menu = byId('battle-menu');
+byId('title-play').addEventListener('click', () => {
+  titleOpen = false;
+  byId('title-screen').hidden = true;
+  document.querySelector('.operation').inert = false;
+  audio.unlock();
+  byId('report-actions').querySelector('button')?.focus();
+});
+byId('title-settings').addEventListener('click', () => menu.showModal());
+byId('collisions').addEventListener('click', () => {
+  state.collisions = !state.collisions;
+  sync();
+});
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
 byId('change-faction').addEventListener('click', () => {
-  state = startPhase(state.phase, state.upgrades, state.souls, state.faction);
+  state = startPhase(state.phase, state.upgrades, state.souls, state.faction, state.collisions);
   effects.reset();
   selected = null;
   shownStatus = null;
@@ -298,6 +331,10 @@ tree.addEventListener('close', () => {
   inspectedNode = null;
   syncTooltip();
 });
+
+for (const button of document.querySelectorAll('[data-tree-root]')) {
+  button.addEventListener('click', () => graph.focusNode(button.dataset.treeRoot));
+}
 
 for (const [key, upgrade] of Object.entries(UPGRADES)) {
   const button = document.createElement('button');
@@ -352,6 +389,8 @@ function syncTree() {
 
 function sync() {
   const phase = PHASES[state.phase];
+  byId('collisions').textContent = state.collisions ? 'Colisão de tropas ligada' : 'Colisão de tropas desligada';
+  byId('collisions').setAttribute('aria-pressed', String(state.collisions));
   const playing = state.status === 'battle';
   const gold = Math.floor(state.gold);
   labels.health.textContent = state.hp + ' / ' + state.maxHp;
@@ -510,7 +549,7 @@ function frame(now) {
   previousTime = now;
   if (accumulator >= 0.05) {
     do {
-      if (!tree.open && !menu.open) step(state, 0.05, effects.emit);
+      if (!titleOpen && !tree.open && !menu.open) step(state, 0.05, effects.emit);
       accumulator -= 0.05;
     } while (accumulator >= 0.05);
     sync();

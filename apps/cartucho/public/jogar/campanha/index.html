@@ -9,7 +9,16 @@
   <script type="module" src="./campanha.mjs"></script>
 </head>
 <body>
-  <main class="operation">
+  <section id="title-screen" aria-labelledby="title-heading">
+    <div class="title-content">
+      <h1 id="title-heading"><span>Base</span> Aliada</h1>
+      <div class="title-actions">
+        <button id="title-play" type="button">Jogar</button>
+        <button id="title-settings" type="button">Configurações</button>
+      </div>
+    </div>
+  </section>
+  <main class="operation" inert>
     <aside aria-label="Guarnição">
       <div class="hud-resources">
         <div class="health-meter">
@@ -63,6 +72,7 @@
       <h2 id="battle-menu-title">Base Aliada</h2>
       <button class="tree-trigger" id="tree-trigger" type="button" aria-haspopup="dialog">Árvore de melhorias <span aria-hidden="true">↗</span></button>
       <button type="button" id="change-faction">Trocar facção e reiniciar fase</button>
+      <button type="button" id="collisions" aria-pressed="true">Colisão de tropas ligada</button>
       <button type="button" id="sound" aria-pressed="true">Som ligado</button>
       <form method="dialog"><button type="submit" autofocus>Voltar ao jogo</button></form>
     </div>
@@ -73,6 +83,11 @@
         <div>
           <h2 id="tree-title">Árvore de melhorias</h2>
           <p id="tree-rules"></p>
+          <nav class="tree-root-nav" aria-label="Ramos da árvore">
+            <button type="button" data-tree-root="muralha">Fortificação</button>
+            <button type="button" data-tree-root="treino">Tropas</button>
+            <button type="button" data-tree-root="logistica">Mobilização</button>
+          </nav>
         </div>
         <strong class="soul-label tree-balance"><i aria-hidden="true"></i><span id="tree-souls" aria-live="polite"></span></strong>
       </header>

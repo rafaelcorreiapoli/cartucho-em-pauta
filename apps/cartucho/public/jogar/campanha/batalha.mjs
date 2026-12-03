@@ -1,4 +1,4 @@
-export const unitY = unit => 213 + (unit.id * 61) % 102;
+export const unitY = unit => unit.y ?? 213 + (unit.id * 61) % 102;
 
 export function createBattleAudio(button) {
   const clips = {
