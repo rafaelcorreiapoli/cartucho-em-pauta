@@ -50,10 +50,10 @@ test('only enemy defeats earn gold and the death event reports the credited amou
 });
 
 test('the skill tree requires the previous node, enough souls, and a break in battle', () => {
-  const phase = startPhase(0, [], 1550);
+  const phase = startPhase(0, [], 1065);
   assert.equal(buyUpgrade(phase, 'cidadela'), false);
   assert.equal(buyUpgrade(phase, 'muralha'), true);
-  assert.equal(phase.souls, 1400);
+  assert.equal(phase.souls, 1050);
   assert.equal(phase.hp, 240);
   phase.status = 'battle';
   assert.equal(buyUpgrade(phase, 'bastiao'), false);
@@ -467,4 +467,19 @@ test('saved battles resume with buildings, timers, units and attack references i
   assert.equal(fresh.phase,0);
   assert.equal(restoreCampaign({phase:999,upgrades:[],souls:0}),null);
   assert.equal(restoreCampaign({phase:5,upgrades:['treino'],souls:12,status:'victory'}).status,'intermission');
+});
+
+
+test('the first cleared phase affords multiple entry talents and a new upgrade can be bought after each early phase', () => {
+  const firstReward = PHASES[0].waves.flat().reduce((sum, amount) => sum + amount, 0);
+  const choices = Object.entries(UPGRADES).filter(([, node]) => !node.requires.length && node.cost <= firstReward);
+  assert.ok(choices.length >= 3);
+  const state = startPhase(0, [], 0);
+  const plan = ['treino','vanguarda','muralha','bastiao','organizacao'];
+  for (const [index, key] of plan.entries()) {
+    state.souls += PHASES[index].waves.flat().reduce((sum, amount) => sum + amount, 0);
+    assert.equal(buyUpgrade(state, key), true, 'A new talent should be affordable after phase ' + (index + 1));
+  }
+  assert.equal(UPGRADES.auditorio.cost, 300);
+  assert.equal(UPGRADES.coalizao.cost, 5000);
 });

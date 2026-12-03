@@ -20,7 +20,7 @@ A primeira unidade também espera o ciclo completo. Evoluir aumenta a quantidade
 
 Cada inimigo morto rende exatamente uma Alma, incluindo chefes e escoltas. Aliados mortos não rendem Almas. Hordas e fases não concedem Almas extras. Os abates continuam dando ouro, com recompensas maiores para tropas resistentes e titãs.
 
-Arquearia custa 300 Almas e libera a Casa de Cultura Indígena. Os primeiros reforços gerais custam 100–150; desbloqueios e melhorias seguintes chegam a 5.000. Os IDs dos talentos antigos são preservados. As Almas e os talentos permanecem após derrotas, permitindo melhorar a defesa antes de tentar a mesma fase novamente.
+Arquearia custa 300 Almas e libera a Casa de Cultura Indígena. Os primeiros reforços gerais custam 15–35; há pelo menos três opções acessíveis com as Almas da primeira fase. Melhorias seguintes de entrada custam 40–100, permitindo comprar algo novo a cada fase da abertura; desbloqueios e melhorias seguintes chegam a 5.000. Os IDs dos talentos antigos são preservados. As Almas e os talentos permanecem após derrotas, permitindo melhorar a defesa antes de tentar a mesma fase novamente.
 
 A verba inicial é 75 de ouro mais 35 por fase já avançada, além dos talentos. Tropas comuns, resistentes com ataque em área e atiradores se misturam nas ondas. As aberturas dos atos avançados são menores que as hordas seguintes para permitir construir a defesa com os ciclos mais lentos. A vida e o dano dos adversários crescem por fase, e o intervalo de surgimento nunca é negativo.
 
