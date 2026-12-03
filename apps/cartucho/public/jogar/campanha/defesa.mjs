@@ -58,14 +58,28 @@ export const UPGRADES = {
   humanasDiversas: { name: 'Troca de saberes', description: 'O Departamento de Humanas recruta +1 professor por ciclo quando seus quatro lados incluem vizinhos de pelo menos dois tipos diferentes.', cost: 250, talentArt: 'emenda', category: 'magic', requires: ['gabinete'] },
 
 
+  prontidao: { name: 'Prontidão', description: '+10% de velocidade de ataque das tropas', cost: 50, attackSpeed: .10, talentArt: 'disciplina', category: 'gerais', requires: ['treino'] },
+  marcha: { name: 'Marcha organizada', description: '+10% de velocidade de movimento das tropas', cost: 45, moveSpeed: .10, talentArt: 'corredores', category: 'mobilizacao', requires: ['logistica'] },
+  passoFirme: { name: 'Passo firme', description: '+15% de velocidade de movimento da infantaria inicial', cost: 40, unitKind: 'quartel', unitMoveSpeed: .15, talentArt: 'faixa', category: 'melee', requires: ['organizacao'] },
+  miraTreinada: { name: 'Mira treinada', description: '+15% de dano dos arqueiros', cost: 80, unitKind: 'vigia', unitDamage: .15, talentArt: 'preciso', category: 'ranged', requires: ['auditorio'] },
+  abrigoDosArqueiros: { name: 'Abrigo dos arqueiros', description: '+20% de vida dos arqueiros', cost: 85, unitKind: 'vigia', unitHealth: .20, talentArt: 'abrigo', category: 'ranged', requires: ['auditorio'] },
+  tiroRapido: { name: 'Tiro rápido', description: '+12% de velocidade de ataque dos arqueiros', cost: 105, unitKind: 'vigia', unitAttackSpeed: .12, talentArt: 'viral', category: 'ranged', requires: ['auditorio'] },
+  poderArcano: { name: 'Poder arcano', description: '+20% de dano das tropas de magia ofensiva', cost: 150, unitKind: 'gabinete', unitDamage: .20, talentArt: 'emenda', category: 'magic', requires: ['gabinete'] },
+  conjuracaoAgil: { name: 'Conjuração ágil', description: '+12% de velocidade de ataque das tropas de magia ofensiva', cost: 175, unitKind: 'gabinete', unitAttackSpeed: .12, talentArt: 'companhia', category: 'magic', requires: ['gabinete'] },
+  equipeResistente: { name: 'Equipe resistente', description: '+20% de vida das tropas de cura', cost: 75, unitKind: 'garagem', unitHealth: .20, talentArt: 'colete', category: 'suporte', requires: ['saude'] },
+  atendimentoRapido: { name: 'Atendimento rápido', description: '+15% de frequência de cura', cost: 95, unitKind: 'garagem', unitAttackSpeed: .15, talentArt: 'receita', category: 'suporte', requires: ['saude'] },
+
+
 };
 
 export function missingPrerequisites(state, key) {
   return UPGRADES[key].requires.filter(required => !state.upgrades.includes(required));
 }
 
+const BASE_UNIT_BONUSES = { damage: 1, health: 1, heal: 1, moveSpeed: 1, attackSpeed: 1 };
+
 function campaignBonuses(upgrades) {
-  const bonuses = { health: 160, damage: 1, troopHealth: 1, interval: 1, gold: 75 + BUILDINGS.quartel.cost, attackSpeed: 1, constructionDiscount: 0, freeFirstBuilding: false, productionHeadStart: 0, units: {} };
+  const bonuses = { health: 160, damage: 1, troopHealth: 1, interval: 1, gold: 75 + BUILDINGS.quartel.cost, attackSpeed: 1, moveSpeed: 1, constructionDiscount: 0, freeFirstBuilding: false, productionHeadStart: 0, units: {} };
   for (const key of upgrades) {
     const upgrade = UPGRADES[key];
     bonuses.health += upgrade.health ?? 0;
@@ -74,14 +88,17 @@ function campaignBonuses(upgrades) {
     bonuses.interval *= upgrade.interval ?? 1;
     bonuses.gold += upgrade.gold ?? 0;
     bonuses.attackSpeed += upgrade.attackSpeed ?? 0;
+    bonuses.moveSpeed += upgrade.moveSpeed ?? 0;
     bonuses.constructionDiscount += upgrade.constructionDiscount ?? 0;
     bonuses.freeFirstBuilding ||= upgrade.freeFirstBuilding === true;
     bonuses.productionHeadStart += upgrade.productionHeadStart ?? 0;
     if (upgrade.unitKind) {
-      const specific = bonuses.units[upgrade.unitKind] ??= { damage: 1, health: 1, heal: 1 };
+      const specific = bonuses.units[upgrade.unitKind] ??= { ...BASE_UNIT_BONUSES };
       specific.damage += upgrade.unitDamage ?? 0;
       specific.health += upgrade.unitHealth ?? 0;
       specific.heal += upgrade.unitHeal ?? 0;
+      specific.moveSpeed += upgrade.unitMoveSpeed ?? 0;
+      specific.attackSpeed += upgrade.unitAttackSpeed ?? 0;
     }
   }
   return bonuses;
@@ -392,11 +409,12 @@ function recruit(state) {
     for (let index = 0; index < recruits; index++) {
       const ally = unit(state, troopStats(state.faction, plot.kind), plot.kind, BASE_X + 18 + (slot % 3) * 28);
       ally.y = 179 + Math.floor(slot / 3) * 29 + (index - (recruits - 1) / 2) * 10;
-      const specific = bonuses.units[plot.kind] ?? { damage: 1, health: 1, heal: 1 };
+      const specific = bonuses.units[plot.kind] ?? BASE_UNIT_BONUSES;
       ally.damage *= bonuses.damage * specific.damage;
       ally.hp *= bonuses.troopHealth * specific.health;
       ally.maxHp = ally.hp;
-      ally.attackInterval /= bonuses.attackSpeed;
+      ally.speed *= bonuses.moveSpeed * specific.moveSpeed;
+      ally.attackInterval /= bonuses.attackSpeed * specific.attackSpeed;
       if (ally.heal) ally.heal *= specific.heal;
       state.allies.push(ally);
     }
