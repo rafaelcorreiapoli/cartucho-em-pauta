@@ -631,7 +631,7 @@ img { -webkit-user-drag: none; }
   .battle-menu-content button { min-height: 38px; padding: .35rem; font-size: 1rem; }
 }
 
-#boss-hud { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(350px, 65%); z-index: 2; text-align: center; pointer-events: none; }
+#boss-hud { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); width: min(350px, 65%); z-index: 2; text-align: center; pointer-events: none; }
 #boss-hud[hidden] { display: none; }
 #boss-name { font: 1.35rem 'Lilita One', sans-serif; color: #ffe6b6; -webkit-text-stroke: 1px #361d17; paint-order: stroke fill; text-shadow: 0 2px #21170e; }
 #boss-hud div { position: relative; height: 17px; margin-top: 4px; }
@@ -640,3 +640,43 @@ img { -webkit-user-drag: none; }
 #boss-health::-webkit-progress-value { background: linear-gradient(#d66949,#9b342e); }
 #boss-health::-moz-progress-bar { background: #bd4e36; }
 #boss-health-label { position: absolute; inset: 0; font: .75rem 'Lilita One', sans-serif; color: #fff4d4; text-shadow: 0 1px 2px #22120c; }
+
+.battle-top {
+  position: absolute;
+  inset: 12px 8px auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .65rem;
+  z-index: 2;
+  pointer-events: none;
+}
+#phase-track, .battle-speed {
+  display: flex;
+  align-items: center;
+  color: #ffe8b1;
+  background: #233427;
+  border: 2px solid #aa985f;
+  border-radius: 7px;
+  box-shadow: 0 3px #142619;
+}
+#phase-track { margin: 0; padding: 2px 5px; list-style: none; pointer-events: auto; }
+#phase-track li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 4vw, 48px);
+  min-height: 38px;
+  font: 1.15rem 'Lilita One', sans-serif;
+}
+#phase-track .past { color: #a9b69c; }
+#phase-track [aria-current] {
+  background: #dbb460;
+  color: #30271a;
+  border-radius: 5px;
+  font-size: 1.65rem;
+}
+.phase-boss { position: absolute; top: -9px; right: 0; color: #ffd5a6; background: #873e33; border-radius: 50%; padding: 0 4px; font: bold .9rem sans-serif; }
+.battle-speed { padding: 2px; gap: 2px; pointer-events: auto; }
+.battle-speed button { min-width: 2rem; min-height: 34px; border: 0; border-radius: 4px; background: #344b32; color: #ffe8b1; font: 1rem 'Lilita One', sans-serif; }
+.battle-speed button[aria-pressed="true"] { background: #dbb460; color: #30271a; }

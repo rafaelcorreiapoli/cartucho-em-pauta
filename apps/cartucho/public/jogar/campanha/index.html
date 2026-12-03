@@ -49,6 +49,14 @@
     <section class="front" aria-label="Campo de batalha">
       <div class="field">
         <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>
+        <div class="battle-top">
+          <ol id="phase-track" aria-label="Progresso da campanha"></ol>
+          <div class="battle-speed" role="group" aria-label="Velocidade do combate">
+            <button type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="2" aria-pressed="false">2×</button>
+            <button type="button" data-speed="3" aria-pressed="false">3×</button>
+          </div>
+        </div>
         <div id="boss-hud" hidden aria-label="Chefe da horda">
           <strong id="boss-name"></strong>
           <div><progress id="boss-health" aria-label="Vida do chefe"></progress><span id="boss-health-label"></span></div>

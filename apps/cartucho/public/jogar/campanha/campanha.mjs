@@ -439,7 +439,43 @@ function syncTree() {
   syncTooltip();
 }
 
+let displayedPhase;
+let battleSpeed = 1;
+const speedButtons = [...document.querySelectorAll('[data-speed]')];
+for (const button of speedButtons) {
+  button.addEventListener('click', () => {
+    battleSpeed = Number(button.dataset.speed);
+    for (const option of speedButtons) option.setAttribute('aria-pressed', String(option === button));
+  });
+}
+
+function syncPhaseTrack() {
+  if (displayedPhase === state.phase) return;
+  displayedPhase = state.phase;
+  const first = Math.max(0, Math.min(state.phase - 2, PHASES.length - 5));
+  const markers = PHASES.slice(first, first + 5).map((phase, offset) => {
+    const index = first + offset;
+    const marker = document.createElement('li');
+    marker.textContent = index + 1;
+    const label = 'Fase ' + (index + 1) + ' · ' + phase.name + (phase.boss ? ' · Chefe' : '');
+    marker.title = label;
+    marker.setAttribute('aria-label', label);
+    if (index === state.phase) marker.setAttribute('aria-current', 'step');
+    if (index < state.phase) marker.classList.add('past');
+    if (phase.boss) {
+      const icon = document.createElement('span');
+      icon.className = 'phase-boss';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '☠︎';
+      marker.append(icon);
+    }
+    return marker;
+  });
+  byId('phase-track').replaceChildren(...markers);
+}
+
 function sync() {
+  syncPhaseTrack();
   const phase = PHASES[state.phase];
   const boss = state.enemies.find(unit => unit.boss && unit.hp > 0);
   byId('boss-hud').hidden = !boss;
@@ -611,15 +647,22 @@ function draw() {
 
 function frame(now) {
   const dt = previousTime === undefined ? 0 : Math.min((now - previousTime) / 1000, 0.15);
-  accumulator += dt;
-  if (!titleOpen && !tree.open && !menu.open) effects.tick(dt);
   previousTime = now;
-  if (accumulator >= 0.05) {
-    do {
-      if (!titleOpen && !tree.open && !menu.open) step(state, 0.05, effects.emit);
-      accumulator -= 0.05;
-    } while (accumulator >= 0.05);
-    sync();
+  if (!titleOpen && !tree.open && !menu.open) {
+    accumulator += dt * (state.status === 'battle' ? battleSpeed : 1);
+    if (accumulator >= .05) {
+      while (accumulator >= .05) {
+        const wasBattling = state.status === 'battle';
+        effects.tick(.05);
+        step(state, .05, effects.emit);
+        accumulator -= .05;
+        if (wasBattling && state.status !== 'battle') {
+          accumulator = 0;
+          break;
+        }
+      }
+      sync();
+    }
   }
   draw();
   requestAnimationFrame(frame);
