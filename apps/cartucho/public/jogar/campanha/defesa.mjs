@@ -29,13 +29,15 @@ const HEAVY = { hp: 66, damage: 17, range: 24, speed: 39 };
 export const BASE_X = 86;
 export const FIELD_WIDTH = 960;
 
-export function startPhase(phase = 0, upgrades = []) {
+export const UPGRADE_COST = 4;
+
+export function startPhase(phase = 0, upgrades = [], souls = 0) {
   const maxHp = 120 + 80 * upgrades.filter(upgrade => upgrade === 'muralha').length;
   return {
-    phase, upgrades, status: 'ready',
+    phase, upgrades, souls, status: 'ready',
     hp: maxHp, maxHp, gold: 75,
     plots: Array.from({ length: 12 }, (_, i) => i === 0 ? { kind: 'quartel', timer: 0 } : null),
-    wave: -1, nextWave: 4, queue: [], spawnTimer: 0,
+    wave: -1, clearedWaves: 0, nextWave: 4, queue: [], spawnTimer: 0,
     allies: [], enemies: [], elapsed: 0, nextId: 0,
   };
 }
@@ -49,9 +51,18 @@ export function build(state, slot, kind) {
   return true;
 }
 
-export function advance(state, upgrade) {
-  if (state.status !== 'intermission' || !Object.hasOwn(UPGRADES, upgrade)) return state;
-  return startPhase(state.phase + 1, [...state.upgrades, upgrade]);
+export function buyUpgrade(state, upgrade) {
+  if (!['intermission', 'defeat'].includes(state.status) ||
+      !Object.hasOwn(UPGRADES, upgrade) || state.souls < UPGRADE_COST) return false;
+  state.souls -= UPGRADE_COST;
+  state.upgrades.push(upgrade);
+  return true;
+}
+
+export function advance(state) {
+  if (state.status === 'intermission') return startPhase(state.phase + 1, state.upgrades, state.souls);
+  if (state.status === 'defeat') return startPhase(state.phase, state.upgrades, state.souls);
+  return state;
 }
 
 function unit(state, stats, kind, x) {
@@ -70,10 +81,6 @@ function updateWave(state, dt) {
   }
   if (state.enemies.length) return;
   const waves = PHASES[state.phase].waves;
-  if (state.wave === waves.length - 1) {
-    state.status = state.phase === PHASES.length - 1 ? 'victory' : 'intermission';
-    return;
-  }
   state.nextWave -= dt;
   if (state.nextWave > 0) return;
   const [regular, heavy] = waves[++state.wave];
@@ -146,5 +153,14 @@ export function step(state, dt, emit) {
   });
   state.enemies = state.enemies.filter(enemy => enemy.hp > 0);
   state.allies = state.allies.filter(ally => ally.hp > 0);
-  if (state.hp === 0) state.status = 'defeat';
+  if (state.hp === 0) {
+    state.status = 'defeat';
+  } else if (state.wave === state.clearedWaves && !state.queue.length && !state.enemies.length) {
+    state.clearedWaves++;
+    state.souls++;
+    if (state.clearedWaves === PHASES[state.phase].waves.length) {
+      state.souls++;
+      state.status = state.phase === PHASES.length - 1 ? 'victory' : 'intermission';
+    }
+  }
 }

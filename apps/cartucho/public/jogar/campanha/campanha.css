@@ -174,3 +174,15 @@ canvas { width: 100%; height: auto; aspect-ratio: 2; min-height: 260px; display:
 }
 .battle-status { display: flex; flex-wrap: wrap-reverse; justify-content: end; align-items: center; gap: .4rem .8rem; }
 #sound { font-size: .75rem; }
+
+.soul-label { display: inline-flex; align-items: center; gap: .32rem; }
+.soul-label i {
+  width: .63rem;
+  height: .63rem;
+  margin-inline: .06rem;
+  border: 1px solid #b7efee;
+  border-radius: 70% 12% 70% 70%;
+  background: #63c2bd;
+  transform: rotate(-35deg);
+}
+#souls { color: #a3e1db; }

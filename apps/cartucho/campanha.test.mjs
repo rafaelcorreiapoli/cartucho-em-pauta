@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PHASES, advance, build, startPhase, step } from './public/jogar/campanha/defesa.mjs';
+import { PHASES, advance, build, buyUpgrade, startPhase, step } from './public/jogar/campanha/defesa.mjs';
 
 test('construction uses an empty plot and spends gold once', () => {
   const phase = startPhase();
@@ -21,7 +21,8 @@ test('a breach ends the phase without granting an upgrade', () => {
   for (let tick = 0; tick < 2000 && phase.status === 'battle'; tick++) step(phase, 0.05);
   assert.equal(phase.status, 'defeat');
   assert.equal(phase.hp, 0);
-  assert.equal(advance(phase, 'treino'), phase);
+  assert.equal(buyUpgrade(phase, 'treino'), false);
+  assert.equal(advance(phase).phase, phase.phase);
 });
 
 test('all waves must be repelled and upgrades carry over between phases', () => {
@@ -41,13 +42,17 @@ test('all waves must be repelled and upgrades carry over between phases', () => 
     assert.ok(phase.hp > 0);
     if (index < PHASES.length - 1) {
       assert.equal(phase.status, 'intermission');
-      phase = advance(phase, 'treino');
+      assert.equal(phase.souls, 4);
+      assert.equal(buyUpgrade(phase, 'treino'), true);
+      assert.equal(buyUpgrade(phase, 'treino'), false);
+      phase = advance(phase);
+      assert.equal(phase.souls, 0);
       assert.equal(phase.upgrades.length, index + 1);
       assert.equal(phase.plots.filter(Boolean).length, 1);
     }
   }
   assert.equal(phase.status, 'victory');
-  assert.equal(advance(phase, 'muralha'), phase);
+  assert.equal(advance(phase), phase);
 });
 
 test('only enemy defeats earn gold and the death event reports the credited amount', () => {

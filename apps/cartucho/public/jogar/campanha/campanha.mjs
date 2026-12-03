@@ -1,4 +1,4 @@
-import { BASE_X, BUILDINGS, PHASES, UPGRADES, advance, build, startPhase, step } from './defesa.mjs';
+import { BASE_X, BUILDINGS, PHASES, UPGRADES, UPGRADE_COST, advance, build, buyUpgrade, startPhase, step } from './defesa.mjs';
 
 import { createBattleAudio, createBattleEffects, unitY } from './batalha.mjs';
 
@@ -21,14 +21,51 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(canvas);
 window.addEventListener('resize', resizeCanvas);
 const labels = Object.fromEntries([
-  'health', 'health-bar', 'gold', 'phase', 'phase-name', 'wave', 'instructions',
+  'health', 'health-bar', 'gold', 'souls', 'phase', 'phase-name', 'wave', 'instructions',
 ].map(id => [id, byId(id)]));
-let state = startPhase();
+const saveKey = 'base-aliada-campanha-v1';
+let state = loadCampaign();
+let savedCheckpoint;
+let shownReportSouls;
 let selected = 'quartel';
 let shownStatus;
 let previousTime;
 let accumulator = 0;
 let shownWave = '';
+
+function loadCampaign() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(saveKey));
+    if (Number.isInteger(saved?.phase) && PHASES[saved.phase] &&
+        Number.isSafeInteger(saved.souls) && saved.souls >= 0 &&
+        Array.isArray(saved.upgrades) && saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) {
+      const phase = startPhase(saved.phase, saved.upgrades, saved.souls);
+      if (['intermission', 'victory', 'defeat'].includes(saved.status)) {
+        phase.status = saved.status;
+        if (saved.status !== 'defeat') {
+          phase.clearedWaves = PHASES[phase.phase].waves.length;
+          phase.wave = phase.clearedWaves - 1;
+        }
+      }
+      return phase;
+    }
+  } catch {
+    // The current session is playable if the browser blocks storage.
+  }
+  return startPhase();
+}
+
+function saveCampaign() {
+  const { phase, upgrades, souls, status } = state;
+  const checkpoint = JSON.stringify({ phase, upgrades, souls, status: status === 'battle' ? 'ready' : status });
+  if (checkpoint === savedCheckpoint) return;
+  savedCheckpoint = checkpoint;
+  try {
+    localStorage.setItem(saveKey, checkpoint);
+  } catch {
+    // The current session keeps the campaign in memory.
+  }
+}
 
 function image(file) {
   const result = new Image();
@@ -74,9 +111,10 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   return [kind, button];
 });
 
-function reportAction(title, description, action) {
+function reportAction(title, description, action, disabled = false) {
   const button = document.createElement('button');
   button.textContent = title;
+  button.disabled = disabled;
   if (description) {
     const detail = document.createElement('small');
     detail.textContent = description;
@@ -93,9 +131,10 @@ function reportAction(title, description, action) {
 }
 
 function syncReport() {
-  if (shownStatus === state.status) return;
+  if (shownStatus === state.status && shownReportSouls === state.souls) return;
+  if (shownStatus !== state.status) audio.play(state.status);
   shownStatus = state.status;
-  audio.play(state.status);
+  shownReportSouls = state.souls;
   byId('report').hidden = state.status === 'battle';
   byId('report-actions').replaceChildren();
   const title = byId('report-title');
@@ -103,27 +142,24 @@ function syncReport() {
   switch (state.status) {
     case 'ready':
       title.textContent = PHASES[state.phase].name;
-      body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Ganhe ouro por inimigo abatido e defenda a base até a última horda.';
+      body.textContent = 'Suas tropas são recrutadas e lutam automaticamente. Ganhe ouro por abate e uma Alma por horda repelida. Concluir a fase rende uma Alma extra.';
       reportAction('Iniciar defesa', '', () => { state.status = 'battle'; });
       break;
     case 'intermission':
-      title.textContent = 'Setor defendido';
-      body.textContent = 'Escolha uma melhoria permanente. A próxima fase começa com a base reparada e um novo quartel.';
+    case 'defeat': {
+      const cleared = state.status === 'intermission';
+      title.textContent = cleared ? 'Setor defendido' : 'A base caiu';
+      body.textContent = 'Almas disponíveis: ' + state.souls + '. As melhorias duram até o fim da campanha.';
       for (const [key, upgrade] of Object.entries(UPGRADES)) {
-        reportAction(upgrade.name, upgrade.description, () => {
-          state = advance(state, key);
-          state.status = 'battle';
-        });
+        reportAction(upgrade.name, upgrade.description + ' · ' + UPGRADE_COST + ' Almas',
+          () => buyUpgrade(state, key), state.souls < UPGRADE_COST);
       }
-      break;
-    case 'defeat':
-      title.textContent = 'A base caiu';
-      body.textContent = 'Tente outra composição. As melhorias das fases anteriores continuam valendo.';
-      reportAction('Tentar de novo', '', () => {
-        state = startPhase(state.phase, state.upgrades);
+      reportAction(cleared ? 'Próxima fase' : 'Tentar de novo', '', () => {
+        state = advance(state);
         state.status = 'battle';
       });
       break;
+    }
     case 'victory':
       title.textContent = 'Base defendida';
       body.textContent = 'A última horda foi repelida. Você venceu a campanha.';
@@ -131,7 +167,7 @@ function syncReport() {
       break;
   }
   if (state.status !== 'ready' && state.status !== 'battle') {
-    byId('report-actions').firstElementChild.focus();
+    byId('report-actions').querySelector('button:not(:disabled)').focus();
   }
 }
 
@@ -143,6 +179,7 @@ function sync() {
   labels['health-bar'].max = state.maxHp;
   labels['health-bar'].value = state.hp;
   labels.gold.textContent = gold;
+  labels.souls.textContent = state.souls;
   labels.phase.textContent = 'Fase ' + (state.phase + 1) + ' / ' + PHASES.length;
   labels['phase-name'].textContent = phase.name;
   const waiting = playing && !state.queue.length && !state.enemies.length;
@@ -155,7 +192,7 @@ function sync() {
     shownWave = waveState;
     const segments = phase.waves.map((_, index) => {
       const segment = document.createElement('span');
-      const cleared = index < state.wave || (index === state.wave && (waiting || ['intermission', 'victory'].includes(state.status)));
+      const cleared = index < state.clearedWaves;
       segment.className = cleared ? 'cleared' : index === state.wave ? 'current' : '';
       return segment;
     });
@@ -200,6 +237,7 @@ function sync() {
   }
   byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
   syncReport();
+  saveCampaign();
 }
 
 function drawUnit(unit, enemy, y, deathAge) {
