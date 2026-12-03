@@ -128,9 +128,9 @@ document.addEventListener('keydown', event => {
       event.target.closest?.('input, textarea, select, [contenteditable]') ||
       titleOpen || menu.open || tree.open || state.status !== 'battle') return;
 
-  const speed = ['q', 'w', 'e'].indexOf(event.key.toLowerCase());
-  const control = speed >= 0 ? speedButtons[speed] :
-    /^[1-7]$/.test(event.key) ? availableChoices[Number(event.key) - 1]?.[1] : null;
+  const key = event.key.toLowerCase();
+  const control = /^[1-3]$/.test(key) ? speedButtons[Number(key) - 1] :
+    availableChoices.find(([, button]) => button.dataset.shortcut === key)?.[1];
   if (!control || control.disabled) return;
   event.preventDefault();
   control.click();
@@ -206,6 +206,11 @@ function buildingArt(kind) {
   return art;
 }
 
+const buildingKeys = {
+  esquerda: { quartel: 'd', vigia: 'c', garagem: 'p', escudo: 's', movimento: 'a', rede: 'o', gabinete: 'h' },
+  direita: { quartel: 'c', vigia: 'n', garagem: 't', escudo: 'a', movimento: 'p', rede: 'g', gabinete: 'b' },
+};
+
 const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   const button = document.createElement('button');
   button.title = building.role + ' · ' + building.cost + ' de ouro';
@@ -222,9 +227,6 @@ const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
     audio.play('select');
     sync();
   });
-  const shortcut = document.createElement('kbd');
-  shortcut.className = 'build-shortcut';
-  button.append(shortcut);
   return [kind, button];
 });
 
@@ -538,11 +540,7 @@ function sync() {
       unlockedChoices.some((choice, index) => choice !== availableChoices[index])) {
     availableChoices = unlockedChoices;
     byId('buildings').replaceChildren(...availableChoices.map(([, button]) => button));
-    availableChoices.forEach(([, button], index) => {
-      const key = String(index + 1);
-      button.querySelector('kbd').textContent = key;
-      button.setAttribute('aria-keyshortcuts', key);
-    });
+
   }
 
   for (const [kind, button] of availableChoices) {
@@ -551,7 +549,17 @@ function sync() {
     button.disabled = !playing || gold < cost;
     button.setAttribute('aria-pressed', String(kind === selected));
     button.setAttribute('aria-label', name + ', ' + cost + ' de ouro');
-    button.querySelector('.building-name').textContent = name;
+    const key = buildingKeys[state.faction][kind];
+    const label = button.querySelector('.building-name');
+    if (button.dataset.shortcut !== key || label.textContent !== name) {
+      const index = name.toLowerCase().indexOf(key);
+      const highlight = document.createElement('span');
+      highlight.className = 'building-key';
+      highlight.textContent = name[index];
+      label.replaceChildren(name.slice(0, index), highlight, name.slice(index + 1));
+      button.dataset.shortcut = key;
+      button.setAttribute('aria-keyshortcuts', key.toUpperCase());
+    }
     button.querySelector('small').textContent = cost;
     button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + BUILDINGS[kind].role +
       ' · ' + cost + ' de ouro';
