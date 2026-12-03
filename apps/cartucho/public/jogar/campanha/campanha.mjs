@@ -467,7 +467,8 @@ function sync() {
     const name = buildingName(state.faction, kind);
     button.disabled = !playing || gold < cost;
     button.setAttribute('aria-pressed', String(kind === selected));
-    button.setAttribute('aria-label', name + ', ' + cost + ' de ouro');
+    const priceLabel = cost === 0 ? 'grátis' : cost + ' de ouro';
+    button.setAttribute('aria-label', name + ', ' + priceLabel);
     const key = buildingKeys[state.faction][kind];
     const label = button.querySelector('.building-name');
     if (button.dataset.shortcut !== key || label.textContent !== name) {
@@ -479,9 +480,9 @@ function sync() {
       button.dataset.shortcut = key;
       button.setAttribute('aria-keyshortcuts', key.toUpperCase());
     }
-    button.querySelector('small').textContent = cost;
+    button.querySelector('small').textContent = cost === 0 ? 'Grátis' : cost;
     button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + buildingRole(state.faction, kind) +
-      ' · ' + cost + ' de ouro';
+      ' · ' + priceLabel;
     button.classList.toggle('is-affordable', gold >= cost);
     button.classList.toggle('is-unaffordable', gold < cost);
   }

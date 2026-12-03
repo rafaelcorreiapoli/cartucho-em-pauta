@@ -3,6 +3,10 @@ import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites } from './defesa.mjs'
 const scrollKey = 'base-aliada-tree-scroll';
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
+export function talentIcon(key) {
+  return (UPGRADES[key].icon ?? 'talentos-a/' + key) + '.webp';
+}
+
 export function branchLevels(category) {
   function level(key) {
     const parents = UPGRADES[key].requires.filter(parent => UPGRADES[parent].category === category);
@@ -140,7 +144,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     trigger.setAttribute('aria-label', upgrade.name);
     trigger.setAttribute('aria-expanded', 'false');
     const art = element('img', 'tree-card-art');
-    art.src = './arte/talentos-a/' + key + '.webp';
+    art.src = './arte/' + talentIcon(key);
     art.alt = '';
     art.width = 48;
     art.height = 48;

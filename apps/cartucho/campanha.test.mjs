@@ -1,11 +1,11 @@
 import { rewardSize } from './public/jogar/campanha/batalha.mjs';
-import { branchLevels } from './public/jogar/campanha/arvore.mjs';
+import { branchLevels, talentIcon } from './public/jogar/campanha/arvore.mjs';
 import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, ELITE_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { test } from 'node:test';
-import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, constructionCost, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('buildings join the next global cycle and spawn in their grid formation', () => {
   const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
@@ -26,6 +26,41 @@ test('buildings join the next global cycle and spawn in their grid formation', (
   const [rear, front] = phase.allies;
   assert.ok(rear.x + 50 < front.x);
   assert.equal(front.y - rear.y, 29);
+});
+
+test('the free first building can be used once per phase and survives a battle reload', async () => {
+  const { campaignRecord, restoreCampaign } = await import('./public/jogar/campanha/progresso.mjs');
+  const state = startPhase(0, [], 10);
+  assert.equal(buyUpgrade(state, 'primeiroLote'), true);
+  state.status = 'battle';
+  state.gold = 0;
+  assert.equal(build(state, -1, 'quartel'), false);
+  assert.equal(build(state, 1, 'vigia'), false);
+  assert.equal(constructionCost(state, 'quartel'), 0);
+  assert.equal(build(state, 0, 'quartel'), true);
+  assert.equal(state.gold, 0);
+  const restored = restoreCampaign(campaignRecord(state));
+  assert.equal(constructionCost(restored, 'quartel'), BUILDINGS.quartel.cost);
+  assert.equal(build(restored, 1, 'quartel'), false);
+  restored.status = 'intermission';
+  assert.equal(constructionCost(advance(restored), 'quartel'), 0);
+});
+
+test('head start advances only the first production cycle and is preserved on reload', async () => {
+  const { campaignRecord, restoreCampaign } = await import('./public/jogar/campanha/progresso.mjs');
+  const state = startPhase(0, [], 12);
+  assert.equal(buyUpgrade(state, 'partidaRapida'), true);
+  assert.equal(state.productionElapsed, 3);
+  assert.equal(productionInterval(state), 10);
+  assert.equal(build(state, 0, 'quartel'), true);
+  state.status = 'battle';
+  for (let tick = 0; tick < 100; tick++) step(state, .05);
+  const restored = restoreCampaign(campaignRecord(state));
+  assert.equal(restored.allies.length, 0);
+  for (let tick = 0; tick < 40; tick++) step(restored, .05);
+  assert.equal(restored.allies.length, 1);
+  assert.ok(restored.productionElapsed < .05);
+  assert.equal(startPhase(1, state.upgrades).productionElapsed, 3);
 });
 
 test('a breach ends the phase without granting an upgrade', () => {
@@ -319,7 +354,7 @@ test('every unit, building and talent has a distinct packaged artwork', async ()
     await access(new URL('./public/jogar/campanha/arte/' + BUILDINGS[kind].art + '.webp', import.meta.url));
   }
   for (const sprite of Object.values(BOSS_SPRITES)) await access(new URL('./public/jogar/campanha/arte/' + sprite.file, import.meta.url));
-  for (const key of Object.keys(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/talentos-a/' + key + '.webp', import.meta.url));
+  for (const key of Object.keys(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/' + talentIcon(key), import.meta.url));
 });
 
 test('a funded mixed route can finish thirty stages and idle defense fails', async () => {
