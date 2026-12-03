@@ -1,4 +1,4 @@
-import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites } from './defesa.mjs';
+import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites, talentLevel, talentMaxLevel, nextTalentCost } from './defesa.mjs';
 
 const scrollKey = 'base-aliada-tree-scroll';
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -156,8 +156,11 @@ export function createUpgradeTree(scroller, balance, purchase) {
     art.width = 48;
     art.height = 48;
     trigger.append(art);
-    const price = upgrade.cost.toLocaleString('pt-BR') + ' Almas';
-    const cost = element('span', 'tree-card-cost', price);
+    const maxLevel = talentMaxLevel(key);
+    const cost = element('span', 'tree-card-cost');
+    const progress = element('span', 'tree-card-level');
+    progress.id = 'talento-nivel-' + key;
+    progress.hidden = maxLevel === 1;
     cost.id = 'talento-custo-' + key;
 
     const popover = element('section', 'tree-popover');
@@ -167,14 +170,15 @@ export function createUpgradeTree(scroller, balance, purchase) {
     heading.id = 'talento-nome-' + key;
     popover.setAttribute('aria-labelledby', heading.id);
     trigger.setAttribute('aria-controls', popover.id);
-    popover.append(heading, element('p', 'tree-card-effect', upgrade.description));
-    card.append(trigger, cost, popover);
+    const effect = maxLevel > 1 ? upgrade.description + ' por nível' : upgrade.description;
+    popover.append(heading, element('p', 'tree-card-effect', effect));
+    card.append(trigger, cost, progress, popover);
 
     const status = element('p', 'tree-card-status');
     status.id = 'talento-status-' + key;
-    trigger.setAttribute('aria-describedby', cost.id + ' ' + status.id);
+    trigger.setAttribute('aria-describedby', [cost.id, progress.id, status.id].join(' '));
     popover.append(status);
-    const node = { card, trigger, popover, status };
+    const node = { card, trigger, popover, status, cost, progress, maxLevel };
     function followPointer(event) {
       if (event.pointerType === 'mouse') showPopover(node, { x: event.clientX, y: event.clientY });
     }
@@ -233,21 +237,26 @@ export function createUpgradeTree(scroller, balance, purchase) {
     },
     update(state) {
       balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
-      for (const [key, { card, trigger, status }] of cards) {
-        const bought = state.upgrades.includes(key);
+      for (const [key, { card, trigger, status, cost, progress, maxLevel }] of cards) {
+        const level = talentLevel(state.upgrades, key);
+        const price = nextTalentCost(key, level);
+        const ranked = maxLevel > 1;
         const missing = missingPrerequisites(state, key);
-        const cost = UPGRADES[key].cost;
         let reason = '';
-        if (bought) reason = 'Adquirida';
+        if (price === null) reason = ranked ? 'Nível máximo' : 'Adquirida';
         else if (state.status === 'battle') reason = 'Disponível entre batalhas';
         else if (missing.length) reason = 'Faltam pré-requisitos';
-        else if (state.souls < cost) reason = 'Almas insuficientes';
+        else if (state.souls < price) reason = 'Almas insuficientes';
+        const displayedPrice = ranked ? price : UPGRADES[key].cost;
+        cost.textContent = displayedPrice === null ? '' : displayedPrice.toLocaleString('pt-BR') + ' Almas';
+        if (ranked) progress.textContent = `Nível ${level}/${maxLevel}`;
         status.textContent = reason;
         status.hidden = !reason;
-        card.classList.toggle('is-bought', bought);
+        card.classList.toggle('is-bought', level > 0);
         card.classList.toggle('is-available', !reason);
         const name = UPGRADES[key].name;
-        trigger.setAttribute('aria-label', bought ? name + ', adquirida' : reason ? name : 'Comprar ' + name);
+        const action = level > 0 ? 'Aprimorar ' : 'Comprar ';
+        trigger.setAttribute('aria-label', reason ? name : action + name);
       }
     },
   };

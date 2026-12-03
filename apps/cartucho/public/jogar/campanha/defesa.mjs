@@ -60,17 +60,29 @@ export const UPGRADES = {
 
   prontidao: { name: 'Prontidão', description: '+10% de velocidade de ataque das tropas', cost: 50, attackSpeed: .10, talentArt: 'disciplina', category: 'gerais', requires: ['treino'] },
   marcha: { name: 'Marcha organizada', description: '+10% de velocidade de movimento das tropas', cost: 45, moveSpeed: .10, talentArt: 'corredores', category: 'mobilizacao', requires: ['logistica'] },
-  passoFirme: { name: 'Passo firme', description: '+15% de velocidade de movimento da infantaria inicial', cost: 40, unitKind: 'quartel', unitMoveSpeed: .15, talentArt: 'faixa', category: 'melee', requires: ['organizacao'] },
-  miraTreinada: { name: 'Mira treinada', description: '+15% de dano dos arqueiros', cost: 80, unitKind: 'vigia', unitDamage: .15, talentArt: 'preciso', category: 'ranged', requires: ['auditorio'] },
+  passoFirme: { name: 'Passo firme', description: '+15% de velocidade de movimento da infantaria inicial', cost: 40, maxLevel: 3, unitKind: 'quartel', unitMoveSpeed: .15, talentArt: 'faixa', category: 'melee', requires: ['organizacao'] },
+  miraTreinada: { name: 'Mira treinada', description: '+15% de dano dos arqueiros', cost: 80, maxLevel: 3, unitKind: 'vigia', unitDamage: .15, talentArt: 'preciso', category: 'ranged', requires: ['auditorio'] },
   abrigoDosArqueiros: { name: 'Abrigo dos arqueiros', description: '+20% de vida dos arqueiros', cost: 85, unitKind: 'vigia', unitHealth: .20, talentArt: 'abrigo', category: 'ranged', requires: ['auditorio'] },
   tiroRapido: { name: 'Tiro rápido', description: '+12% de velocidade de ataque dos arqueiros', cost: 105, unitKind: 'vigia', unitAttackSpeed: .12, talentArt: 'viral', category: 'ranged', requires: ['auditorio'] },
-  poderArcano: { name: 'Poder arcano', description: '+20% de dano das tropas de magia ofensiva', cost: 150, unitKind: 'gabinete', unitDamage: .20, talentArt: 'emenda', category: 'magic', requires: ['gabinete'] },
+  poderArcano: { name: 'Poder arcano', description: '+20% de dano das tropas de magia ofensiva', cost: 150, maxLevel: 3, unitKind: 'gabinete', unitDamage: .20, talentArt: 'emenda', category: 'magic', requires: ['gabinete'] },
   conjuracaoAgil: { name: 'Conjuração ágil', description: '+12% de velocidade de ataque das tropas de magia ofensiva', cost: 175, unitKind: 'gabinete', unitAttackSpeed: .12, talentArt: 'companhia', category: 'magic', requires: ['gabinete'] },
-  equipeResistente: { name: 'Equipe resistente', description: '+20% de vida das tropas de cura', cost: 75, unitKind: 'garagem', unitHealth: .20, talentArt: 'colete', category: 'suporte', requires: ['saude'] },
+  equipeResistente: { name: 'Equipe resistente', description: '+20% de vida das tropas de cura', cost: 75, maxLevel: 3, unitKind: 'garagem', unitHealth: .20, talentArt: 'colete', category: 'suporte', requires: ['saude'] },
   atendimentoRapido: { name: 'Atendimento rápido', description: '+15% de frequência de cura', cost: 95, unitKind: 'garagem', unitAttackSpeed: .15, talentArt: 'receita', category: 'suporte', requires: ['saude'] },
 
 
 };
+
+export function talentMaxLevel(key) {
+  return UPGRADES[key].maxLevel ?? 1;
+}
+
+export function talentLevel(upgrades, key) {
+  return upgrades.reduce((level, acquired) => level + Number(acquired === key), 0);
+}
+
+export function nextTalentCost(key, level) {
+  return level < talentMaxLevel(key) ? UPGRADES[key].cost * (level + 1) : null;
+}
 
 export function missingPrerequisites(state, key) {
   return UPGRADES[key].requires.filter(required => !state.upgrades.includes(required));
@@ -164,10 +176,9 @@ export function upgradeBuilding(state, slot) {
 
 export function buyUpgrade(state, key) {
   if (!['ready', 'intermission', 'defeat', 'victory'].includes(state.status) || !Object.hasOwn(UPGRADES, key)) return false;
-  const upgrade = UPGRADES[key];
-  if (state.upgrades.includes(key) || missingPrerequisites(state, key).length > 0 ||
-      state.souls < upgrade.cost) return false;
-  state.souls -= upgrade.cost;
+  const cost = nextTalentCost(key, talentLevel(state.upgrades, key));
+  if (cost === null || missingPrerequisites(state, key).length > 0 || state.souls < cost) return false;
+  state.souls -= cost;
   state.upgrades.push(key);
   const bonuses = campaignBonuses(state.upgrades);
   if (state.status === 'ready') {
