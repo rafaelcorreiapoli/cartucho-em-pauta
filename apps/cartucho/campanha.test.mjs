@@ -4,7 +4,7 @@ import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, unitSprite, spriteCell, atta
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('buildings join the next global cycle and spawn in their grid formation', () => {
   const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
@@ -122,7 +122,7 @@ test('political factions retain equivalent stats and their selection survives re
 });
 
 test('the parish recruits pastors and healing lands on the blessing frame', () => {
-  const phase = startPhase(0, [], 1000);
+  const phase = startPhase(0, ['rede'], 1000);
   phase.gold = 500;
   assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(build(phase, 1, 'garagem'), false);
@@ -405,17 +405,29 @@ test('campaign has thirty phases and one five-times-size titan at each milestone
   }
 });
 
-test('archery costs 300 souls and advanced talents reach 5000', () => {
-  assert.equal(UPGRADES.auditorio.cost, 300);
-  assert.equal(Math.max(...Object.values(UPGRADES).map(node => node.cost)), 5000);
-  const state = startPhase(0, [], 299);
-  state.gold = 1000;
-  assert.equal(build(state, 1, 'vigia'), false);
-  assert.equal(buyUpgrade(state, 'auditorio'), false);
-  state.souls++;
-  assert.equal(buyUpgrade(state, 'auditorio'), true);
-  assert.equal(state.souls, 0);
-  assert.equal(build(state, 1, 'vigia'), true);
+test('campaign units unlock one at a time in melee, ranged and magic order', () => {
+  const unlocks = [
+    ['organizacao', 'escudo', 25],
+    ['rua', 'movimento', 50],
+    ['auditorio', 'vigia', 75],
+    ['rede', 'rede', 110],
+    ['volume', 'garagem', 150],
+    ['gabinete', 'gabinete', 200],
+  ];
+  const state = startPhase();
+  for (const [index, [talent, building, cost]] of unlocks.entries()) {
+    assert.equal(buildingUnlocked(state, building), false);
+    for (const [laterTalent, , laterCost] of unlocks.slice(index + 1)) {
+      state.souls = laterCost;
+      assert.equal(buyUpgrade(state, laterTalent), false);
+    }
+    state.souls = cost - 1;
+    assert.equal(buyUpgrade(state, talent), false);
+    state.souls++;
+    assert.equal(buyUpgrade(state, talent), true);
+    assert.equal(state.souls, 0);
+    assert.equal(buildingUnlocked(state, building), true);
+  }
 });
 
 test('each enemy death grants one soul and allied deaths grant none', () => {
@@ -494,7 +506,6 @@ test('the first cleared phase affords multiple entry talents and a new upgrade c
     state.souls += PHASES[index].reinforcements.flat().reduce((sum, amount) => sum + amount, 0);
     assert.equal(buyUpgrade(state, key), true, 'A new talent should be affordable after phase ' + (index + 1));
   }
-  assert.equal(UPGRADES.auditorio.cost, 300);
   assert.equal(UPGRADES.coalizao.cost, 5000);
 });
 
