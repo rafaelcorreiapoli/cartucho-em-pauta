@@ -1,280 +1,276 @@
 import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites } from './defesa.mjs';
 
-const entries = Object.entries(UPGRADES);
-const halfSize = 48;
-const bounds = {
-  left: Math.min(...entries.map(([, node]) => node.x)) - 150,
-  right: Math.max(...entries.map(([, node]) => node.x)) + 150,
-  top: Math.min(...entries.map(([, node]) => node.y)) - 150,
-  bottom: Math.max(...entries.map(([, node]) => node.y)) + 150,
-};
+const scrollKey = 'base-aliada-tree-scroll';
+const svgNamespace = 'http://www.w3.org/2000/svg';
 
-export function fitTreeCamera(width, height) {
-  const zoom = Math.min(1, Math.max(1, width - 100) / (bounds.right - bounds.left),
-    Math.max(1, height - 230) / (bounds.bottom - bounds.top));
-  return {
-    zoom,
-    x: (bounds.left + bounds.right) / 2,
-    y: (bounds.top + bounds.bottom) / 2 - 35 / zoom,
-  };
+export function branchLevels(category) {
+  function level(key) {
+    const parents = UPGRADES[key].requires.filter(parent => UPGRADES[parent].category === category);
+    return parents.length ? Math.max(...parents.map(level)) + 1 : 0;
+  }
+
+  const levels = [];
+  for (const [key, node] of Object.entries(UPGRADES)) {
+    if (node.category === category) (levels[level(key)] ??= []).push(key);
+  }
+  return levels;
 }
 
-export function createUpgradeGraph(canvas, { inspect, purchase }) {
-  const context = canvas.getContext('2d');
-  const camera = { x: 0, y: 0, zoom: 1 };
-  let initialized = false;
-  const images = new Map();
-  let width = 0;
-  let height = 0;
-  let hovered;
-  let state;
-  let drag;
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
 
-  function clampAxis(center, extent, min, max) {
-    return Math.max(min - extent / 2, Math.min(max + extent / 2, center));
-  }
-
-  function project(node) {
-    return { x: (node.x - camera.x) * camera.zoom + width / 2, y: (node.y - camera.y) * camera.zoom + height / 2 };
-  }
-
-  function frame(x, y, size, inset = 0) {
-    const edge = size - inset;
-    const bevel = 12;
-    context.beginPath();
-    context.moveTo(x - edge + bevel, y - edge);
-    context.lineTo(x + edge - bevel, y - edge);
-    context.lineTo(x + edge, y - edge + bevel);
-    context.lineTo(x + edge, y + edge - bevel);
-    context.lineTo(x + edge - bevel, y + edge);
-    context.lineTo(x - edge + bevel, y + edge);
-    context.lineTo(x - edge, y + edge - bevel);
-    context.lineTo(x - edge, y - edge + bevel);
-    context.closePath();
-  }
-
-  function draw() {
-    if (!state || !width || !height) return;
-    camera.x = clampAxis(camera.x, width / (2 * camera.zoom), bounds.left, bounds.right);
-    camera.y = clampAxis(camera.y, height / (2 * camera.zoom), bounds.top, bounds.bottom);
-    context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    context.clearRect(0, 0, width, height);
-    context.scale(camera.zoom, camera.zoom);
-    context.translate(width / (2 * camera.zoom) - camera.x, height / (2 * camera.zoom) - camera.y);
-    context.textAlign = 'center';
-    context.font = "400 " + Math.max(24, 16 / camera.zoom) + "px 'Lilita One'";
-    for (const category of Object.values(TALENT_CATEGORIES)) {
-      context.fillStyle = category.color;
-      context.fillText(category.name, category.x, category.y);
-    }
-    const owned = new Set(state.upgrades);
-    for (const [key, node] of entries) {
-      const to = node;
-      for (const requirement of node.requires) {
-        const from = UPGRADES[requirement];
-        context.beginPath();
-        context.moveTo(from.x, from.y);
-        context.lineTo(to.x, to.y);
-        context.strokeStyle = owned.has(key) ? '#d5be77' : TALENT_CATEGORIES[node.category].color;
-        context.globalAlpha = owned.has(requirement) ? 1 : 0.35;
-        context.lineWidth = owned.has(requirement) ? 3 : 2;
-        context.stroke();
-        context.globalAlpha = 1;
+function drawConnections(graph, overlay, levels, cards) {
+  const area = graph.getBoundingClientRect();
+  const connections = [];
+  for (const [index, keys] of levels.entries()) {
+    for (const key of keys) {
+      for (const prerequisite of UPGRADES[key].requires) {
+        if (!levels[index - 1]?.includes(prerequisite)) continue;
+        const source = cards.get(prerequisite).card;
+        const from = source.getBoundingClientRect();
+        const to = cards.get(key).card.getBoundingClientRect();
+        const x1 = Math.round(from.left + from.width / 2 - area.left);
+        const x2 = Math.round(to.left + to.width / 2 - area.left);
+        const y1 = from.bottom - area.top;
+        const y2 = to.top - area.top;
+        const rowBottom = source.parentElement.getBoundingClientRect().bottom - area.top;
+        const mid = Math.round((rowBottom + y2) / 2);
+        const path = document.createElementNS(svgNamespace, 'path');
+        path.setAttribute('d', `M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`);
+        connections.push(path);
       }
     }
-    for (const [key, node] of entries) {
-      const { x, y } = node;
-      const purchased = owned.has(key);
-      const locked = missingPrerequisites(state, key).length > 0;
-      const affordable = state.souls >= node.cost;
-      const border = purchased ? '#d5bc77' : locked ? '#788881' : affordable ? TALENT_CATEGORIES[node.category].color : '#b57e6b';
-      context.save();
-      context.shadowColor = '#0b140c';
-      context.shadowBlur = camera.zoom > .65 ? 8 : 0;
-      context.shadowOffsetY = 4;
-      frame(x, y, halfSize);
-      context.fillStyle = purchased ? '#645835' : locked ? '#27332f' : affordable ? '#426044' : '#563b34';
-      context.fill();
-      context.shadowColor = 'transparent';
-      context.strokeStyle = key === hovered ? '#fff0bc' : border;
-      context.lineWidth = key === hovered ? 4 : 3;
-      context.stroke();
-      frame(x, y, halfSize, 7);
-      context.fillStyle = '#1e2c23';
-      context.fill();
-      context.strokeStyle = border;
-      context.lineWidth = 1;
-      context.stroke();
-      const art = images.get(key);
-      if (art?.complete && art.naturalWidth) {
-        context.save();
-        frame(x, y, halfSize, 8);
-        context.clip();
-        context.globalAlpha = locked ? .4 : 1;
-        context.drawImage(art, x - 40, y - 40, 80, 80);
-        context.restore();
+  }
+  overlay.replaceChildren(...connections);
+}
+
+export function createUpgradeTree(scroller, balance, purchase) {
+  const cards = new Map();
+  const dialog = scroller.closest('dialog');
+  const branches = element('div', 'tree-branches');
+  scroller.append(branches);
+  let scroll = { left: 0, top: 0 };
+  let active;
+  let pointer;
+  let closeTimer;
+
+  function positionPopover() {
+    if (!active) return;
+    const { trigger, popover } = active;
+    const anchor = trigger.getBoundingClientRect();
+    const viewport = scroller.getBoundingClientRect();
+    if (anchor.bottom <= viewport.top || anchor.top >= viewport.bottom ||
+        anchor.right <= viewport.left || anchor.left >= viewport.right) {
+      popover.hidePopover();
+      return;
+    }
+    const { width, height } = popover.getBoundingClientRect();
+    const below = pointer ? pointer.y + 12 : anchor.bottom + 6;
+    const above = pointer ? pointer.y - 12 - height : anchor.top - 6 - height;
+    const centered = anchor.left + (anchor.width - width) / 2;
+    const right = pointer ? pointer.x + 12 : centered;
+    const left = pointer && right + width > innerWidth - 8 ? pointer.x - width - 12 : right;
+    popover.style.top = Math.max(8, below + height < innerHeight - 8 ? below : above) + 'px';
+    popover.style.left = Math.max(8, Math.min(innerWidth - width - 8, left)) + 'px';
+  }
+
+  function showPopover(node, point) {
+    clearTimeout(closeTimer);
+    if (active !== node) {
+      active?.popover.hidePopover();
+      active = node;
+      pointer = point;
+      node.popover.showPopover();
+    } else if (point) {
+      pointer = point;
+    }
+    positionPopover();
+  }
+
+  function queueClose(node) {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (active === node && !node.card.matches(':hover') && !node.popover.querySelector(':focus-visible')) {
+        node.popover.hidePopover();
       }
-      context.fillStyle = '#132017e6';
-      context.fillRect(x - 36, y - 35, 25, 17);
-      context.font = "400 14px 'Lilita One'";
-      context.textAlign = 'left';
-      context.fillStyle = '#eff1d9';
-      context.fillText(purchased ? '1/1' : '0/1', x - 35, y - 22);
-      context.textAlign = 'center';
-      context.fillStyle = purchased ? '#d5bc77' : locked ? '#87958e' : affordable ? '#75a268' : '#975d4e';
-      context.beginPath();
-      context.moveTo(x - 24, y + 40);
-      context.lineTo(x + 24, y + 40);
-      context.lineTo(x + 24, y + 62);
-      context.lineTo(x, y + 73);
-      context.lineTo(x - 24, y + 62);
-      context.closePath();
-      context.fill();
-      context.strokeStyle = '#d5bc77';
-      context.stroke();
-      context.font = "400 19px 'Lilita One'";
-      context.fillStyle = '#fff5d4';
-      context.fillText(purchased ? '✓' : node.cost, x, y + 60);
-      context.font = "800 14px 'Nunito Sans'";
-      context.lineWidth = 4;
-      context.strokeStyle = '#142017';
-      context.fillStyle = locked ? '#bcc6ba' : '#fff0ca';
-      context.strokeText(node.name, x, y + 94);
-      context.fillText(node.name, x, y + 94);
-      context.restore();
-    }
+    }, 300);
   }
 
-  document.fonts.ready.then(draw);
-
-  for (const [key] of entries) {
-    const image = new Image();
-    image.addEventListener('load', draw);
-    image.src = './arte/talentos-a/' + key + '.webp';
-    images.set(key, image);
+  window.addEventListener('resize', positionPopover);
+  try {
+    const saved = JSON.parse(localStorage.getItem(scrollKey));
+    if (Number.isFinite(saved) && saved >= 0) scroll.top = saved;
+    else if ([saved?.left, saved?.top].every(value => Number.isFinite(value) && value >= 0)) scroll = saved;
+  } catch {
+    // The last position can still be restored while this page is open.
   }
 
-  new ResizeObserver(() => {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    width = rect.width;
-    height = rect.height;
-    canvas.width = Math.round(width * (window.devicePixelRatio || 1));
-    canvas.height = Math.round(height * (window.devicePixelRatio || 1));
-    if (!initialized || camera.zoom < fitTreeCamera(width, height).zoom) {
-      Object.assign(camera, fitTreeCamera(width, height));
-      initialized = true;
-    }
-    draw();
-  }).observe(canvas);
-
-  function localPoint(event) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  function readScroll() {
+    scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
   }
-
-  function hit(point) {
-    return entries.find(([, node]) => {
-      const center = project(node);
-      return Math.abs(point.x - center.x) <= halfSize * camera.zoom && point.y >= center.y - halfSize * camera.zoom && point.y <= center.y + 73 * camera.zoom;
-    })?.[0];
-  }
-
-  function clearHover() {
-    hovered = undefined;
-    inspect(null);
-    draw();
-  }
-
-  canvas.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    const { x, y } = localPoint(event);
-    drag = { id: event.pointerId, x, y, originX: camera.x, originY: camera.y, moved: false };
-    canvas.setPointerCapture(event.pointerId);
+  scroller.addEventListener('scroll', () => {
+    if (!dialog.open) return;
+    readScroll();
+    positionPopover();
   });
-  canvas.addEventListener('pointermove', event => {
-    const point = localPoint(event);
-    if (drag?.id === event.pointerId) {
-      if (!drag.moved && Math.hypot(point.x - drag.x, point.y - drag.y) <= 5) return;
-      drag.moved = true;
-      canvas.classList.add('is-dragging');
-      camera.x = drag.originX - (point.x - drag.x) / camera.zoom;
-      camera.y = drag.originY - (point.y - drag.y) / camera.zoom;
-      clearHover();
-      return;
+  function saveScroll() {
+    if (dialog.open) readScroll();
+    try {
+      localStorage.setItem(scrollKey, JSON.stringify(scroll));
+    } catch {
+      // The in-memory position remains available.
     }
-    hovered = hit(point);
-    inspect(hovered, event.clientX, event.clientY);
-    draw();
+  }
+  scroller.addEventListener('scrollend', saveScroll);
+  dialog.addEventListener('close', () => {
+    active?.popover.hidePopover();
+    saveScroll();
   });
-  canvas.addEventListener('pointerup', event => {
-    if (drag?.id !== event.pointerId || drag.moved) return;
-    const key = hit(localPoint(event));
-    if (key) {
-      purchase(key);
-      inspect(key, event.clientX, event.clientY);
+  window.addEventListener('pagehide', saveScroll);
+
+  function createCard(key) {
+    const upgrade = UPGRADES[key];
+    const card = element('div', 'tree-card');
+    const trigger = element('button', 'tree-talent');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-label', upgrade.name);
+    trigger.setAttribute('aria-expanded', 'false');
+    const art = element('img', 'tree-card-art');
+    art.src = './arte/talentos-a/' + key + '.webp';
+    art.alt = '';
+    art.width = 48;
+    art.height = 48;
+    trigger.append(art);
+
+    const popover = element('section', 'tree-popover');
+    popover.setAttribute('popover', 'auto');
+    popover.id = 'talento-detalhes-' + key;
+    const heading = element('h4', 'tree-card-title', upgrade.name);
+    heading.id = 'talento-nome-' + key;
+    popover.setAttribute('aria-labelledby', heading.id);
+    trigger.setAttribute('aria-controls', popover.id);
+    popover.append(heading, element('p', 'tree-card-effect', upgrade.description));
+    card.append(trigger, popover);
+
+    const requirements = new Map();
+    if (upgrade.requires.length) {
+      const list = element('ul', 'tree-requirements');
+      list.setAttribute('aria-label', 'Pré-requisitos');
+      for (const parent of upgrade.requires) {
+        const prerequisite = UPGRADES[parent];
+        const text = prerequisite.name + (prerequisite.category === upgrade.category
+          ? '' : ' · ' + TALENT_CATEGORIES[prerequisite.category].name);
+        const item = element('li');
+        const link = element('a', '', text);
+        link.href = '#talento-' + parent;
+        link.addEventListener('click', event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const target = cards.get(parent);
+          target.card.scrollIntoView({ block: 'center', inline: 'center' });
+          target.trigger.focus({ preventScroll: true });
+          showPopover(target);
+        });
+        item.append(link);
+        list.append(item);
+        requirements.set(parent, link);
+      }
+      popover.append(list);
     }
-  });
-  canvas.addEventListener('lostpointercapture', () => {
-    drag = undefined;
-    canvas.classList.remove('is-dragging');
-  });
-  canvas.addEventListener('pointerleave', clearHover);
-  function zoomBy(factor, point = { x: width / 2, y: height / 2 }) {
-    const overview = fitTreeCamera(width, height);
-    const next = Math.min(1.5, Math.max(overview.zoom, camera.zoom * factor));
-    if (next === overview.zoom) {
-      Object.assign(camera, overview);
-    } else {
-      camera.x += (point.x - width / 2) * (1 / camera.zoom - 1 / next);
-      camera.y += (point.y - height / 2) * (1 / camera.zoom - 1 / next);
-      camera.zoom = next;
+
+    const footer = element('div', 'tree-card-footer');
+    const status = element('span', 'tree-card-status');
+    status.id = 'talento-status-' + key;
+    const button = element('button', 'tree-buy', 'Comprar');
+    button.type = 'button';
+    button.setAttribute('aria-describedby', status.id);
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'false') purchase(key);
+    });
+    footer.append(status, button);
+    popover.append(footer);
+    const node = { card, trigger, popover, status, button, requirements };
+    function followPointer(event) {
+      if (event.pointerType === 'mouse') showPopover(node, { x: event.clientX, y: event.clientY });
     }
-    clearHover();
+    trigger.addEventListener('pointerenter', followPointer);
+    trigger.addEventListener('pointermove', followPointer);
+    card.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse') queueClose(node);
+    });
+    popover.addEventListener('pointerenter', () => clearTimeout(closeTimer));
+    popover.addEventListener('pointerleave', () => queueClose(node));
+    trigger.addEventListener('click', () => showPopover(node));
+    trigger.addEventListener('focus', () => {
+      if (trigger.matches(':focus-visible')) showPopover(node);
+    });
+    card.addEventListener('focusout', event => {
+      if (!card.contains(event.relatedTarget) && active === node && !card.matches(':hover')) {
+        popover.hidePopover();
+      }
+    });
+    popover.addEventListener('beforetoggle', event => {
+      trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+      if (event.newState === 'closed' && active === node) active = undefined;
+    });
+    card.id = 'talento-' + key;
+    cards.set(key, node);
+    return card;
   }
 
-  canvas.addEventListener('wheel', event => {
-    event.preventDefault();
-    if (event.shiftKey) {
-      camera.x += event.deltaX / camera.zoom;
-      camera.y += event.deltaY / camera.zoom;
-      clearHover();
-    } else {
-      zoomBy(Math.exp(-event.deltaY * .002), localPoint(event));
+  for (const [category, { name, color }] of Object.entries(TALENT_CATEGORIES)) {
+    const section = element('section', 'tree-branch');
+    const title = element('h3', 'tree-branch-title', name);
+    title.id = 'ramo-' + category;
+    section.setAttribute('aria-labelledby', title.id);
+    section.style.setProperty('--branch-color', color);
+    const graph = element('div', 'tree-branch-graph');
+    const overlay = document.createElementNS(svgNamespace, 'svg');
+    overlay.setAttribute('aria-hidden', 'true');
+    graph.append(overlay);
+    const levels = branchLevels(category);
+    for (const keys of levels) {
+      const row = element('div', 'tree-level');
+      row.append(...keys.map(createCard));
+      graph.append(row);
     }
-  }, { passive: false });
-  canvas.addEventListener('keydown', event => {
-    const directions = { ArrowLeft: [-75, 0], ArrowRight: [75, 0], ArrowUp: [0, -75], ArrowDown: [0, 75] };
-    const direction = directions[event.key];
-    if (['+', '=', '-'].includes(event.key)) {
-      event.preventDefault();
-      zoomBy(event.key === '-' ? 0.8 : 1.25);
-      return;
-    }
-    if (!direction) return;
-    event.preventDefault();
-    camera.x += direction[0] / camera.zoom;
-    camera.y += direction[1] / camera.zoom;
-    clearHover();
-  });
+    section.append(title, graph);
+    branches.append(section);
+    new ResizeObserver(() => drawConnections(graph, overlay, levels, cards)).observe(graph);
+  }
 
   return {
-    update(campaign) {
-      state = campaign;
-      draw();
+    restoreScroll() {
+      scroller.scrollTo(scroll);
     },
-    zoomBy,
-    fitAll() {
-      Object.assign(camera, fitTreeCamera(width, height));
-      clearHover();
-    },
-    focusNode(key) {
-      camera.zoom = 1;
-      camera.x = UPGRADES[key].x;
-      camera.y = UPGRADES[key].y;
-      hovered = key;
-      draw();
-      inspect(key, width / 2, height / 2);
+    update(state) {
+      balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
+      for (const [key, { card, trigger, status, button, requirements }] of cards) {
+        const bought = state.upgrades.includes(key);
+        const missing = new Set(missingPrerequisites(state, key));
+        for (const [parent, link] of requirements) {
+          const met = !missing.has(parent);
+          link.classList.toggle('is-met', met);
+          link.setAttribute('aria-label', link.textContent + (met ? ', adquirido' : ', necessário'));
+        }
+        const cost = UPGRADES[key].cost;
+        let reason = '';
+        if (bought) reason = 'Adquirida';
+        else if (state.status === 'battle') reason = 'Disponível entre batalhas';
+        else if (missing.size) reason = 'Faltam pré-requisitos';
+        else if (state.souls < cost) reason = 'Almas insuficientes';
+        const price = cost.toLocaleString('pt-BR') + ' Almas';
+        status.textContent = bought ? reason : [price, reason].filter(Boolean).join(' · ');
+        button.setAttribute('aria-disabled', String(Boolean(reason)));
+        button.textContent = bought ? 'Adquirida' : 'Comprar';
+        button.setAttribute('aria-label', bought ? UPGRADES[key].name + ' adquirida' : 'Comprar ' + UPGRADES[key].name);
+        card.classList.toggle('is-bought', bought);
+        trigger.setAttribute('aria-label', bought ? UPGRADES[key].name + ', adquirida' : UPGRADES[key].name);
+      }
     },
   };
 }

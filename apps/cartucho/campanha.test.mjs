@@ -1,11 +1,11 @@
 import { rewardSize } from './public/jogar/campanha/batalha.mjs';
-import { fitTreeCamera } from './public/jogar/campanha/arvore.mjs';
+import { branchLevels } from './public/jogar/campanha/arvore.mjs';
 import { UNIT_SPRITES, RIGHT_SPRITES, BOSS_SPRITES, ELITE_SPRITES, unitSprite, spriteCell, attackAnchor } from './public/jogar/campanha/sprites.mjs';
 import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs';
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { test } from 'node:test';
-import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
 
 test('buildings join the next global cycle and spawn in their grid formation', () => {
   const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
@@ -123,7 +123,7 @@ test('political factions retain equivalent stats and their selection survives re
 });
 
 test('the parish recruits pastors and healing lands on the blessing frame', () => {
-  const phase = startPhase(0, [], 1000);
+  const phase = startPhase(0, ['rede'], 1000);
   phase.gold = 500;
   assert.equal(build(phase, 0, 'quartel'), true);
   assert.equal(build(phase, 1, 'garagem'), false);
@@ -219,30 +219,6 @@ test('collision separates allied and opposing troops and remains optional across
   assert.equal(advance(phase).collisions, false);
 });
 
-test('talent connections never cross and stay clear of other nodes and their labels', () => {
-  const points = Object.values(UPGRADES);
-  const edges = Object.entries(UPGRADES).flatMap(([key, node]) =>
-    node.requires.map(parent => ({ keys: [parent, key], first: UPGRADES[parent], second: node })));
-  const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  for (let index = 0; index < edges.length; index++) {
-    const edge = edges[index];
-    for (const other of edges.slice(index + 1)) {
-      if (edge.keys.some(key => other.keys.includes(key))) continue;
-      const crosses = cross(edge.first, edge.second, other.first) * cross(edge.first, edge.second, other.second) < 0 &&
-        cross(other.first, other.second, edge.first) * cross(other.first, other.second, edge.second) < 0;
-      assert.equal(crosses, false, edge.keys.join(' → ') + ' crosses ' + other.keys.join(' → '));
-    }
-    const dx = edge.second.x - edge.first.x;
-    const dy = edge.second.y - edge.first.y;
-    for (const point of points) {
-      if (point === edge.first || point === edge.second) continue;
-      const t = Math.max(0, Math.min(1,
-        ((point.x - edge.first.x) * dx + (point.y - edge.first.y) * dy) / (dx * dx + dy * dy)));
-      assert.ok(Math.hypot(point.x - edge.first.x - t * dx, point.y - edge.first.y - t * dy) > 150);
-    }
-  }
-});
-
 test('all seven atlases have eight walk, four attack and four death frames', () => {
   assert.equal(Object.keys(UNIT_SPRITES).length, 7);
   for (const sprite of Object.values(UNIT_SPRITES)) {
@@ -289,18 +265,22 @@ test('ranged attacks release on the attack frame and hit only after projectile t
   assert.equal(forward.y, backward.y);
 });
 
-test('the full tree overview fits every talent including labels at desktop sizes', () => {
-  for (const [width, height] of [[1024, 600], [1280, 720], [1440, 900], [2560, 1440]]) {
-    const camera = fitTreeCamera(width, height);
-    for (const node of Object.values(UPGRADES)) {
-      const x = (node.x - camera.x) * camera.zoom + width / 2;
-      const y = (node.y - camera.y) * camera.zoom + height / 2;
-      assert.ok(x - 150 * camera.zoom >= 49);
-      assert.ok(x + 150 * camera.zoom <= width - 49);
-      assert.ok(y - 150 * camera.zoom >= 149);
-      assert.ok(y + 150 * camera.zoom <= height - 79);
-      for (const prerequisite of node.requires) {
-        assert.equal(UPGRADES[prerequisite].category, node.category);
+test('the vertical tree includes each talent below its prerequisites in the same branch', () => {
+  const displayed = new Map();
+  for (const category of new Set(Object.values(UPGRADES).map(node => node.category))) {
+    for (const [index, keys] of branchLevels(category).entries()) {
+      for (const key of keys) {
+        assert.equal(UPGRADES[key].category, category);
+        assert.equal(displayed.has(key), false);
+        displayed.set(key, index);
+      }
+    }
+  }
+  assert.equal(displayed.size, Object.keys(UPGRADES).length);
+  for (const [key, node] of Object.entries(UPGRADES)) {
+    for (const parent of node.requires) {
+      if (UPGRADES[parent].category === node.category) {
+        assert.ok(displayed.get(parent) < displayed.get(key));
       }
     }
   }
@@ -401,17 +381,29 @@ test('campaign has thirty phases and one five-times-size titan at each milestone
   }
 });
 
-test('archery costs 300 souls and advanced talents reach 5000', () => {
-  assert.equal(UPGRADES.auditorio.cost, 300);
-  assert.equal(Math.max(...Object.values(UPGRADES).map(node => node.cost)), 5000);
-  const state = startPhase(0, [], 299);
-  state.gold = 1000;
-  assert.equal(build(state, 1, 'vigia'), false);
-  assert.equal(buyUpgrade(state, 'auditorio'), false);
-  state.souls++;
-  assert.equal(buyUpgrade(state, 'auditorio'), true);
-  assert.equal(state.souls, 0);
-  assert.equal(build(state, 1, 'vigia'), true);
+test('campaign units unlock one at a time in melee, ranged and magic order', () => {
+  const unlocks = [
+    ['organizacao', 'escudo', 25],
+    ['rua', 'movimento', 50],
+    ['auditorio', 'vigia', 75],
+    ['rede', 'rede', 110],
+    ['volume', 'garagem', 150],
+    ['gabinete', 'gabinete', 200],
+  ];
+  const state = startPhase();
+  for (const [index, [talent, building, cost]] of unlocks.entries()) {
+    assert.equal(buildingUnlocked(state, building), false);
+    for (const [laterTalent, , laterCost] of unlocks.slice(index + 1)) {
+      state.souls = laterCost;
+      assert.equal(buyUpgrade(state, laterTalent), false);
+    }
+    state.souls = cost - 1;
+    assert.equal(buyUpgrade(state, talent), false);
+    state.souls++;
+    assert.equal(buyUpgrade(state, talent), true);
+    assert.equal(state.souls, 0);
+    assert.equal(buildingUnlocked(state, building), true);
+  }
 });
 
 test('each enemy death grants one soul and allied deaths grant none', () => {
@@ -490,7 +482,6 @@ test('the first cleared phase affords multiple entry talents and a new upgrade c
     state.souls += PHASES[index].reinforcements.flat().reduce((sum, amount) => sum + amount, 0);
     assert.equal(buyUpgrade(state, key), true, 'A new talent should be affordable after phase ' + (index + 1));
   }
-  assert.equal(UPGRADES.auditorio.cost, 300);
   assert.equal(UPGRADES.coalizao.cost, 5000);
 });
 
