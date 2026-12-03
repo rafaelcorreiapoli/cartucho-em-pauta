@@ -2,6 +2,21 @@ import { UPGRADES, TALENT_CATEGORIES, missingPrerequisites } from './defesa.mjs'
 
 const entries = Object.entries(UPGRADES);
 const halfSize = 48;
+const maxZoom = 1.5;
+const cameraKey = 'base-aliada-tree-camera';
+
+function loadCamera() {
+  try {
+    const camera = JSON.parse(localStorage.getItem(cameraKey));
+    if (camera && [camera.x, camera.y, camera.zoom].every(Number.isFinite) &&
+        camera.zoom > 0 && camera.zoom <= maxZoom) {
+      return camera;
+    }
+  } catch {
+    // The tree can still open when storage is unavailable.
+  }
+  return null;
+}
 const bounds = {
   left: Math.min(...entries.map(([, node]) => node.x)) - 150,
   right: Math.max(...entries.map(([, node]) => node.x)) + 150,
@@ -21,7 +36,8 @@ export function fitTreeCamera(width, height) {
 
 export function createUpgradeGraph(canvas, { inspect, purchase }) {
   const context = canvas.getContext('2d');
-  const camera = { x: 0, y: 0, zoom: 1 };
+  const savedCamera = loadCamera();
+  const camera = savedCamera ?? { x: 0, y: 0, zoom: 1 };
   let initialized = false;
   const images = new Map();
   let width = 0;
@@ -29,6 +45,15 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
   let hovered;
   let state;
   let drag;
+
+  function saveCamera() {
+    try {
+      const { x, y, zoom } = camera;
+      localStorage.setItem(cameraKey, JSON.stringify({ x, y, zoom }));
+    } catch {
+      // Keep the current view in memory when storage is unavailable.
+    }
+  }
 
   function clampAxis(center, extent, min, max) {
     return Math.max(min - extent / 2, Math.min(max + extent / 2, center));
@@ -161,10 +186,13 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
     height = rect.height;
     canvas.width = Math.round(width * (window.devicePixelRatio || 1));
     canvas.height = Math.round(height * (window.devicePixelRatio || 1));
-    if (!initialized || camera.zoom < fitTreeCamera(width, height).zoom) {
-      Object.assign(camera, fitTreeCamera(width, height));
-      initialized = true;
+    const overview = fitTreeCamera(width, height);
+    if (!initialized && !savedCamera) {
+      Object.assign(camera, overview);
+    } else {
+      camera.zoom = Math.max(camera.zoom, overview.zoom);
     }
+    initialized = true;
     draw();
   }).observe(canvas);
 
@@ -216,13 +244,14 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
     }
   });
   canvas.addEventListener('lostpointercapture', () => {
+    if (drag?.moved) saveCamera();
     drag = undefined;
     canvas.classList.remove('is-dragging');
   });
   canvas.addEventListener('pointerleave', clearHover);
   function zoomBy(factor, point = { x: width / 2, y: height / 2 }) {
     const overview = fitTreeCamera(width, height);
-    const next = Math.min(1.5, Math.max(overview.zoom, camera.zoom * factor));
+    const next = Math.min(maxZoom, Math.max(overview.zoom, camera.zoom * factor));
     if (next === overview.zoom) {
       Object.assign(camera, overview);
     } else {
@@ -231,6 +260,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       camera.zoom = next;
     }
     clearHover();
+    saveCamera();
   }
 
   canvas.addEventListener('wheel', event => {
@@ -239,6 +269,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       camera.x += event.deltaX / camera.zoom;
       camera.y += event.deltaY / camera.zoom;
       clearHover();
+      saveCamera();
     } else {
       zoomBy(Math.exp(-event.deltaY * .002), localPoint(event));
     }
@@ -256,6 +287,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
     camera.x += direction[0] / camera.zoom;
     camera.y += direction[1] / camera.zoom;
     clearHover();
+    saveCamera();
   });
 
   return {
@@ -267,6 +299,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
     fitAll() {
       Object.assign(camera, fitTreeCamera(width, height));
       clearHover();
+      saveCamera();
     },
     focusNode(key) {
       camera.zoom = 1;
@@ -274,6 +307,7 @@ export function createUpgradeGraph(canvas, { inspect, purchase }) {
       camera.y = UPGRADES[key].y;
       hovered = key;
       draw();
+      saveCamera();
       inspect(key, width / 2, height / 2);
     },
   };
