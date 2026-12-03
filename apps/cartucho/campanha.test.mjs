@@ -5,7 +5,26 @@ import { separateTroops, troopRadius } from './public/jogar/campanha/colisao.mjs
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { test } from 'node:test';
-import { BUILDINGS, assaultQueue, ENEMY_ELITES, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+import { BUILDINGS, assaultQueue, ENEMY_ELITES, placementBonuses, placementPreview, productionInterval, PHASES, BOSSES, UNITS, UPGRADES, advance, build, buildingUnlocked, buyUpgrade, missingPrerequisites, startPhase, step, upgradeBuilding } from './public/jogar/campanha/defesa.mjs';
+
+test('placement bonuses require talents and affect both previews and production', () => {
+  const talents = ['diretoriosVizinhos', 'arqueirosProtegidos', 'sindicatosAlinhados', 'humanasDiversas'];
+  const phase = startPhase(0, talents, 0, 'esquerda', false);
+  for (const [slot, kind] of [[0, 'quartel'], [2, 'vigia'], [3, 'quartel'], [4, 'vigia'],
+    [5, 'escudo'], [7, 'gabinete'], [8, 'escudo'], [9, 'quartel']]) {
+    phase.plots[slot] = { kind, level: 1 };
+  }
+  assert.deepEqual(placementBonuses(phase.plots, []), Array(15).fill(0));
+  assert.deepEqual(placementBonuses(phase.plots, talents), [1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(placementPreview(phase, 12, 'quartel'), {
+    total: 2, gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0],
+  });
+  assert.equal(placementPreview(phase, 6, 'quartel').total, 2);
+  phase.status = 'battle';
+  phase.productionElapsed = productionInterval(phase) - .01;
+  step(phase, .02);
+  assert.equal(phase.allies.length, 14);
+});
 
 test('buildings join the next global cycle and spawn in their grid formation', () => {
   const phase = startPhase(0, ['auditorio', 'logistica'], 0, 'esquerda', false);
@@ -310,7 +329,7 @@ test('professor magic slows nearby enemies without affecting distant enemies', (
   assert.equal(phase.enemies[2].hp, 100);
 });
 
-test('every unit, building and talent has a distinct packaged artwork', async () => {
+test('every unit, building and talent has packaged artwork', async () => {
   assert.equal(Object.keys(BUILDINGS).length, 7);
   assert.equal(new Set(Object.values(BUILDINGS).map(building => building.art)).size, 7);
   for (const kind of Object.keys(BUILDINGS)) {
@@ -319,7 +338,7 @@ test('every unit, building and talent has a distinct packaged artwork', async ()
     await access(new URL('./public/jogar/campanha/arte/' + BUILDINGS[kind].art + '.webp', import.meta.url));
   }
   for (const sprite of Object.values(BOSS_SPRITES)) await access(new URL('./public/jogar/campanha/arte/' + sprite.file, import.meta.url));
-  for (const key of Object.keys(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/talentos-a/' + key + '.webp', import.meta.url));
+  for (const [key, upgrade] of Object.entries(UPGRADES)) await access(new URL('./public/jogar/campanha/arte/talentos-a/' + (upgrade.talentArt ?? key) + '.webp', import.meta.url));
 });
 
 test('a funded mixed route can finish thirty stages and idle defense fails', async () => {

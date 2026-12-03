@@ -140,7 +140,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     trigger.setAttribute('aria-label', upgrade.name);
     trigger.setAttribute('aria-expanded', 'false');
     const art = element('img', 'tree-card-art');
-    art.src = './arte/talentos-a/' + key + '.webp';
+    art.src = './arte/talentos-a/' + (upgrade.talentArt ?? key) + '.webp';
     art.alt = '';
     art.width = 48;
     art.height = 48;
