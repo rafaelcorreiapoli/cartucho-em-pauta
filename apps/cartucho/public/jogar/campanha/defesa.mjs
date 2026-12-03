@@ -42,7 +42,7 @@ export const UPGRADES = {
   gabinete: { name: 'Cátedra de resistência', description: 'Libera o Departamento de Humanas e seus professores', cost: 2500, unlock: 'gabinete', art: 'quartel', category: 'magic', x: 1308, y: 755, requires: ['volume'] },
   faixa: { name: 'Faixa de respeito', description: '+35% de dano da infantaria dos comitês', cost: 45, unitKind: 'quartel', unitDamage: 0.35, art: 'quartel', category: 'melee', x: -1448, y: -513, requires: ['organizacao'] },
   auditorio: { name: 'Arquearia', description: 'Libera a Casa de Cultura Indígena e os arqueiros', cost: 300, unlock: 'vigia', art: 'vigia', category: 'ranged', x: 996, y: -575, requires: [] },
-  volume: { name: 'Bênção da comunidade', description: 'Libera a Paróquia Popular e dá +25% de dano aos pastores', cost: 35, unlock: 'garagem', unitKind: 'garagem', unitDamage: 0.25, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
+  volume: { name: 'Bênção da comunidade', description: 'Libera a Paróquia Popular e dá +25% de cura aos pastores', cost: 35, unlock: 'garagem', unitKind: 'garagem', unitHeal: 0.25, art: 'garagem', category: 'magic', x: 996, y: 575, requires: [] },
   colete: { name: 'Colete da organização', description: '+45% de vida das tropas de escudo', cost: 100, unitKind: 'escudo', unitHealth: 0.45, art: 'quartel', category: 'melee', x: -1168, y: -997, requires: ['organizacao'] },
   receita: { name: 'Mãos que acolhem', description: '+40% de cura dos pastores', cost: 120, unitKind: 'garagem', unitHeal: 0.4, art: 'vigia', category: 'suporte', x: -1308, y: 755, requires: ['saude'] },
   viral: { name: 'Pedrada certeira', description: '+25% de dano do Black Bloc', cost: 1800, unitKind: 'rede', unitDamage: 0.25, art: 'vigia', category: 'ranged', x: 1619, y: -935, requires: ['rede'] },
@@ -192,14 +192,14 @@ function updateWave(state, dt, emit) {
 
 function applyHit(state, attack, emit) {
   const { fighter, target, direction, damage, shot } = attack;
-  if (!target || target.hp <= 0) return;
+  if (!target || target.hp <= 0 || fighter.kind === 'garagem') return;
   if (fighter.boss) emit?.({ type: 'titan-impact', x: target.x, y: target.y, radius: fighter.radius });
-  const holyBlast = fighter.kind === 'garagem';
-  const radius = fighter.radius ?? (holyBlast ? UNITS.garagem.radius : 0);
-  if (holyBlast) emit?.({ type: 'holy-impact', x: target.x, y: target.y, radius });
+  const professorBlast = fighter.kind === 'gabinete';
+  const radius = fighter.radius ?? (professorBlast ? UNITS.gabinete.radius : 0);
+  if (professorBlast) emit?.({ type: 'professor-impact', x: target.x, y: target.y, radius });
   const opponents = direction === 1 ? state.enemies : state.allies;
   const targets = radius ? opponents.filter(opponent =>
-    opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions || holyBlast ? opponent.y - target.y : 0) <= radius) : [target];
+    opponent.hp > 0 && Math.hypot(opponent.x - target.x, state.collisions || professorBlast ? opponent.y - target.y : 0) <= radius) : [target];
   for (const victim of targets) {
     victim.hp -= damage;
     if (fighter.slow) { victim.slowRemaining = 1.4; victim.slowFactor = fighter.slow; }
@@ -255,6 +255,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
     fighter.cooldown -= dt;
     fighter.slowRemaining = Math.max(0, (fighter.slowRemaining ?? 0) - dt);
     fighter.swing = Math.max(0, fighter.swing - dt);
+    if (fighter.kind === 'garagem' && !fighter.pendingAttack?.healing) fighter.pendingAttack = null;
     if (fighter.pendingAttack) {
       fighter.moving = false;
       fighter.pendingAttack.remaining -= dt;
@@ -300,7 +301,7 @@ function fight(state, units, opponents, boundary, direction, dt, emit, hitBase) 
       const movement = Math.min(fighter.speed * (fighter.slowRemaining > 0 ? fighter.slowFactor : 1) * dt, travel - range);
       fighter.x += gap / travel * movement;
       fighter.y += vertical / travel * movement;
-    } else if (fighter.cooldown <= 0 && (target || hitBase)) {
+    } else if (fighter.kind !== 'garagem' && fighter.cooldown <= 0 && (target || hitBase)) {
       fighter.cooldown = fighter.attackInterval ?? 0.9;
       fighter.swing = fighter.attackDuration ?? ATTACK_DURATION;
       if (!fighter.boss) fighter.direction = Math.sign(gap) || direction;

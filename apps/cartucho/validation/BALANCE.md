@@ -8,7 +8,7 @@ Cada fase tem três hordas. Mamãe Falei, Pablo Marçal e Jair Bolsonaro entram 
 |---|---:|---:|---:|---:|---:|
 | Estudante da Federal | 45 | 10 s | 36 | 10 | 22 |
 | Arqueiro Indígena | 75 | 13 s | 22 | 16 | 160 |
-| Pastor da Paróquia | 110 | 18 s | 30 | 15 | 120 |
+| Pastor da Paróquia | 110 | 18 s | 30 | 0 | 120 |
 | Sindicalista | 90 | 17 s | 135 | 8 | 24 |
 | Brigadista do MST | 105 | 17 s | 56 | 17 | 24 |
 | Black Bloc | 120 | 20 s | 27 | 15 | 115 |

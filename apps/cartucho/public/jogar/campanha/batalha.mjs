@@ -121,7 +121,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       deaths = deaths.filter(death => time - death.time < 4);
     },
     emit(event) {
-      if (event.type === 'titan-arrival' || event.type === 'titan-impact' || event.type === 'holy-impact') {
+      if (event.type === 'titan-arrival' || event.type === 'titan-impact' || event.type === 'professor-impact') {
         bursts.push({ ...event, time });
         if (event.type === 'titan-impact') audio.play('melee');
         return;
@@ -219,26 +219,26 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       }
       for (const burst of bursts) {
         const age = time - burst.time;
-        if (burst.type === 'holy-impact') {
+        if (burst.type === 'professor-impact') {
           if (age >= .55) continue;
           const fade = 1 - age / .55;
           context.save();
           context.translate(burst.x, burst.y);
           const light = context.createRadialGradient(0, 0, 0, 0, 0, burst.radius);
-          light.addColorStop(0, '#fff7d2');
-          light.addColorStop(.6, '#ffdb7d');
-          light.addColorStop(1, '#ffdb7d00');
+          light.addColorStop(0, '#e6f3ff');
+          light.addColorStop(.6, '#93baff');
+          light.addColorStop(1, '#93baff00');
           context.globalAlpha = fade * .7;
           context.fillStyle = light;
           context.beginPath();
           context.arc(0, 0, burst.radius, 0, Math.PI * 2);
           context.fill();
-          context.strokeStyle = '#ffe9a2';
+          context.strokeStyle = '#b8d5ff';
           context.lineWidth = 1.5;
           context.stroke();
           if (!reducedMotion) {
             context.globalAlpha = fade;
-            context.fillStyle = '#fff4bf';
+            context.fillStyle = '#dce9ff';
             const distance = (1 - fade) * (burst.radius - 3);
             for (let index = 0; index < 8; index++) {
               const angle = index * Math.PI / 4;
