@@ -27,7 +27,7 @@ h1 { font-size: clamp(1.6rem, 2.8vw, 2.25rem); }
 h2 { font-size: 1rem; }
 .operation {
   display: grid;
-  grid-template-columns: minmax(210px, 256px) minmax(0, 1fr);
+  grid-template-columns: minmax(220px, 272px) minmax(0, 1fr);
   max-width: 1510px;
   margin: auto;
   padding: clamp(.65rem, 2vw, 1.75rem);
@@ -36,10 +36,11 @@ h2 { font-size: 1rem; }
 aside {
   display: flex;
   flex-direction: column;
-  gap: .85rem;
+  gap: .72rem;
   padding: 1rem;
-  background: #283226;
-  border: 1px solid var(--line);
+  background: linear-gradient(160deg, #343c29, #20291d 58%);
+  border: 1px solid #626b4f;
+  border-top: 3px solid #a78c55;
 }
 .label { color: var(--accent); text-transform: uppercase; letter-spacing: .09em; font-size: .72rem; font-weight: 800; }
 .meters { border-block: 1px solid var(--line); padding-block: .65rem; }
@@ -47,18 +48,43 @@ aside {
 .stat strong { font-variant-numeric: tabular-nums; }
 #supplies { color: var(--accent); }
 progress { width: 100%; height: .6rem; display: block; margin: .35rem 0 .65rem; accent-color: #a0bd70; }
-.plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+aside > header { padding-bottom: .15rem; }
+.grid-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .3rem; }
+#occupancy { color: var(--muted); font-size: .75rem; white-space: nowrap; }
+.plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .38rem; }
 .plot {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
   aspect-ratio: 1;
-  min-height: 45px;
-  padding: .2rem;
-  background: #1c261e;
+  min-height: 48px;
+  padding: .18rem .12rem .36rem;
+  overflow: hidden;
+  background: #1b251b;
   color: var(--muted);
-  font-size: .67rem;
+  font-size: .66rem;
   line-height: 1.05;
 }
-.plot.is-built { background: #465237; opacity: 1; color: #f0ead6; }
-.plot span { display: block; font-size: 1.2rem; margin-bottom: .2rem; color: var(--accent); }
+.plot.is-built {
+  background: radial-gradient(ellipse at 50% 28%, #555a39, #293424 77%);
+  border-color: #777c52;
+  opacity: 1;
+  color: #f0ead6;
+}
+.plot.is-built::after {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  width: var(--recruitment, 0%);
+  height: 3px;
+  background: #aabf73;
+}
+.plot-caption { min-width: 0; text-align: center; font-weight: 650; }
+.plot-plus { font-size: 1.65rem; line-height: 1; color: #b49d6c; }
+.plot .building-art { width: 100%; height: 100%; min-height: 0; }
+.building-art { display: block; object-fit: contain; filter: drop-shadow(0 3px 2px #171b1490); }
 #instructions { color: var(--muted); font-size: .8rem; }
 .front { min-width: 0; border: 1px solid var(--line); align-self: start; }
 .front-header {
@@ -70,11 +96,16 @@ progress { width: 100%; height: .6rem; display: block; margin: .35rem 0 .65rem; 
   background: #283226;
 }
 .front-header h2 { font-size: clamp(1.1rem, 2.4vw, 1.7rem); }
+.wave-status { display: grid; justify-items: end; gap: .32rem; }
+#wave-track { display: flex; gap: 4px; }
+#wave-track span { width: 17px; height: 4px; background: #505940; }
+#wave-track .cleared { background: #aabf73; }
+#wave-track .current { background: var(--accent); }
 #wave { color: var(--accent); font-size: .8rem; font-weight: 700; text-align: end; }
 .field {
   position: relative;
   isolation: isolate;
-  background: #5a573b url('./arte/maps/deserto-field-v2.webp') center / cover;
+  background: #5a573b url('./arte/campo-cerrado.webp') center / cover;
 }
 canvas { width: 100%; min-height: 260px; display: block; }
 .field-key {
@@ -94,7 +125,18 @@ canvas { width: 100%; min-height: 260px; display: block; }
   gap: .35rem;
   inset: auto .35rem .65rem;
 }
-.buildings button { display: grid; gap: .12rem; font-size: .78rem; font-weight: 700; }
+.buildings button {
+  display: grid;
+  justify-items: center;
+  gap: .12rem;
+  width: 116px;
+  background: #283226f5;
+  box-shadow: 0 3px 0 #1720178a;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.buildings .building-art { width: 54px; height: 46px; }
+.buildings button[aria-pressed="true"] { background: #53573a; box-shadow: inset 0 -3px #d7b969, 0 3px 0 #1720178a; }
 .buildings small, .report-actions small { color: var(--accent); }
 .report {
   position: absolute;
@@ -113,8 +155,10 @@ canvas { width: 100%; min-height: 260px; display: block; }
   .operation { grid-template-columns: 1fr; }
   .front { grid-row: 1; }
   aside { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-content: start; align-items: start; gap: .55rem .8rem; }
-  aside h2 { grid-row: 1; grid-column: 2; }
+  aside .grid-heading { grid-row: 1; grid-column: 2; }
   .plots { grid-row: 2 / span 2; grid-column: 2; }
-  .plot { aspect-ratio: auto; }
+  .plot { aspect-ratio: 1.1; }
+  .buildings button { width: min(32%, 112px); padding: .38rem .3rem; }
+  .buildings .building-art { width: 42px; height: 30px; }
   #instructions { grid-column: 1; }
 }

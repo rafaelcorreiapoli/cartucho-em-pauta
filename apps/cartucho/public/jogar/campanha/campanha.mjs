@@ -6,12 +6,12 @@ const context = canvas.getContext('2d');
 const labels = Object.fromEntries([
   'health', 'health-bar', 'supplies', 'phase', 'phase-name', 'wave', 'instructions',
 ].map(id => [id, byId(id)]));
-const marks = { quartel: '▥', vigia: '▲', garagem: '◆' };
 let state = startPhase();
 let selected = 'quartel';
 let shownStatus;
 let previousTime;
 let accumulator = 0;
+let shownWave = '';
 
 function image(file) {
   const result = new Image();
@@ -35,10 +35,17 @@ const plots = state.plots.map((_, slot) => {
   return button;
 });
 
+function buildingArt(kind) {
+  const art = image(kind + '.webp');
+  art.alt = '';
+  art.className = 'building-art';
+  return art;
+}
+
 const choices = Object.entries(BUILDINGS).map(([kind, building]) => {
   const button = document.createElement('button');
   button.title = building.role;
-  button.textContent = building.name;
+  button.append(buildingArt(kind), building.name);
   const price = document.createElement('small');
   price.textContent = building.cost + ' suprimentos';
   button.append(price);
@@ -123,6 +130,17 @@ function sync() {
     ? 'Horda ' + (state.wave + 2) + ' em ' + Math.ceil(state.nextWave) + ' s'
     : state.wave < 0 ? phase.waves.length + ' hordas' : 'Horda ' + (state.wave + 1) + ' / ' + phase.waves.length;
   if (labels.wave.textContent !== waveLabel) labels.wave.textContent = waveLabel;
+  const waveState = state.phase + '/' + state.status + '/' + state.wave + '/' + waiting;
+  if (shownWave !== waveState) {
+    shownWave = waveState;
+    const segments = phase.waves.map((_, index) => {
+      const segment = document.createElement('span');
+      const cleared = index < state.wave || (index === state.wave && (waiting || ['intermission', 'victory'].includes(state.status)));
+      segment.className = cleared ? 'cleared' : index === state.wave ? 'current' : '';
+      return segment;
+    });
+    byId('wave-track').replaceChildren(...segments);
+  }
   labels.instructions.textContent = playing
     ? supplies < BUILDINGS[selected].cost
       ? 'Suprimentos insuficientes para ' + BUILDINGS[selected].name + '.'
@@ -137,16 +155,30 @@ function sync() {
     const kind = state.plots[slot]?.kind;
     if (button.dataset.kind !== (kind ?? '')) {
       button.dataset.kind = kind ?? '';
-      const icon = document.createElement('span');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = kind ? marks[kind] : '+';
       const name = kind ? BUILDINGS[kind].name : 'Livre';
-      button.replaceChildren(icon, name);
+      const caption = document.createElement('span');
+      caption.className = 'plot-caption';
+      caption.textContent = name;
+      if (kind) {
+        button.replaceChildren(buildingArt(kind), caption);
+      } else {
+        const plus = document.createElement('span');
+        plus.className = 'plot-plus';
+        plus.setAttribute('aria-hidden', 'true');
+        plus.textContent = '+';
+        button.replaceChildren(plus, caption);
+      }
       button.setAttribute('aria-label', 'Lote ' + (slot + 1) + ': ' + name);
       button.classList.toggle('is-built', Boolean(kind));
     }
     button.disabled = !playing || Boolean(kind) || supplies < BUILDINGS[selected].cost;
+    if (kind) {
+      const interval = BUILDINGS[kind].interval * 0.8 ** state.upgrades.filter(upgrade => upgrade === 'logistica').length;
+      const progress = 1 - Math.min(1, Math.max(0, state.plots[slot].timer / interval));
+      button.style.setProperty('--recruitment', Math.round(progress * 100) + '%');
+    }
   }
+  byId('occupancy').textContent = state.plots.filter(Boolean).length + ' / ' + state.plots.length;
   syncReport();
 }
 

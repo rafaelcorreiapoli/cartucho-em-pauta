@@ -19,7 +19,7 @@
         <progress id="health-bar" aria-label="Integridade da base"></progress>
         <div class="stat"><span>Suprimentos</span><strong id="supplies"></strong></div>
       </div>
-      <h2>Construções</h2>
+      <div class="grid-heading"><h2>Construções</h2><span id="occupancy"></span></div>
       <div id="plots" class="plots" role="group" aria-label="Lotes de construção"></div>
       <p id="instructions">Escolha um prédio e depois um lote livre.</p>
     </aside>
@@ -29,7 +29,7 @@
           <span class="label" id="phase"></span>
           <h2 id="phase-name"></h2>
         </div>
-        <p id="wave" aria-live="polite"></p>
+        <div class="wave-status"><p id="wave" aria-live="polite"></p><div id="wave-track" aria-hidden="true"></div></div>
       </header>
       <div class="field">
         <canvas width="960" height="480" aria-label="Campo de batalha com tropas aliadas e inimigas"></canvas>
