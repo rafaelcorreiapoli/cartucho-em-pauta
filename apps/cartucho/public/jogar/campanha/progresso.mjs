@@ -1,4 +1,4 @@
-import { startPhase, PHASES, UPGRADES, BUILDINGS, productionInterval, assaultQueue } from './defesa.mjs';
+import { startPhase, PHASES, UPGRADES, BUILDINGS, productionInterval, assaultQueue, ENEMY_ELITES } from './defesa.mjs';
 
 const fields = ['hp','maxHp','gold','elapsed','nextWave','spawnTimer','nextId','nextShot'];
 const validUnit = unit => Number.isInteger(unit?.id) && ['hp','maxHp','x','y','damage','range','speed','cooldown','swing'].every(key => Number.isFinite(unit[key]));
@@ -12,7 +12,7 @@ function packUnit(unit) {
 
 export function campaignRecord(state) {
   const { phase, upgrades, souls, faction, collisions, status } = state;
-  const record = { version: 4, phase, upgrades: [...upgrades], souls, faction, collisions, status, defeatedEnemies: state.defeatedEnemies };
+  const record = { version: 5, phase, upgrades: [...upgrades], souls, faction, collisions, status, defeatedEnemies: state.defeatedEnemies };
   if (status === 'battle') {
     record.battle = {
       ...Object.fromEntries(fields.map(key => [key, state[key]])),
@@ -22,7 +22,7 @@ export function campaignRecord(state) {
       plots: state.plots.map(plot => plot ? { ...plot } : null), queue: [...state.queue],
       allies: state.allies.map(packUnit), enemies: state.enemies.map(packUnit),
       projectiles: state.projectiles.map(({ fighter, target, ...shot }) => ({ ...shot,
-        fighter: packUnit(fighter), target: packUnit(target),
+        fighter: packUnit(fighter), target: target ? packUnit(target) : null,
       })),
     };
   }
@@ -35,7 +35,7 @@ export function restoreCampaign(saved) {
       !saved.upgrades.every(key => Object.hasOwn(UPGRADES, key))) return null;
   const state = startPhase(saved.phase, [...new Set(saved.upgrades)], saved.souls, saved.faction, saved.collisions !== false);
   state.defeatedEnemies = Number.isSafeInteger(saved.defeatedEnemies) && saved.defeatedEnemies >= 0 ? saved.defeatedEnemies : 0;
-  const battle = [2, 3, 4].includes(saved.version) && saved.battle;
+  const battle = [2, 3, 4, 5].includes(saved.version) && saved.battle;
   if (saved.status === 'battle' && battle) {
     const units = [...(battle.allies ?? []), ...(battle.enemies ?? [])];
     const valid = fields.every(key => Number.isFinite(battle[key])) &&
@@ -45,14 +45,15 @@ export function restoreCampaign(saved) {
       Array.isArray(battle.allies) && battle.allies.length <= 100 && Array.isArray(battle.enemies) && battle.enemies.length <= 500 &&
       units.every(validUnit) && new Set(units.map(unit => unit.id)).size === units.length &&
       Array.isArray(battle.projectiles) && battle.projectiles.length <= 500 && battle.projectiles.every(shot =>
-        Number.isFinite(shot.remaining) && Number.isFinite(shot.damage) && validUnit(shot.fighter) && validUnit(shot.target));
+        Number.isFinite(shot.remaining) && Number.isFinite(shot.damage) && validUnit(shot.fighter) &&
+        (validUnit(shot.target) || shot.target === null && shot.direction === -1 && shot.fighter.projectile === 'tire'));
     if (valid) {
       Object.assign(state, Object.fromEntries(fields.map(key => [key, battle[key]])));
       const elapsed = saved.version >= 3 ? battle.productionElapsed : battle.elapsed;
       state.productionElapsed = Number.isFinite(elapsed) && elapsed >= 0 ? elapsed % productionInterval(state) : 0;
       state.plots = battle.plots.map(plot => plot ? { kind: plot.kind, level: plot.level } : null);
       state.queue = [...battle.queue];
-      if (saved.version === 4) {
+      if (saved.version >= 4) {
         state.assaultStarted = battle.assaultStarted === true;
         state.assaultSize = Number.isFinite(battle.assaultSize) ? battle.assaultSize : 0;
       } else if (Number.isInteger(battle.wave) && battle.wave >= 0) {
@@ -73,8 +74,25 @@ export function restoreCampaign(saved) {
       }
       state.projectiles = battle.projectiles.map(({ fighter, target, ...shot }) => ({ ...shot,
         fighter: byId.get(fighter.id) ?? { ...fighter, pendingAttack: undefined },
-        target: byId.get(target.id) ?? { ...target, pendingAttack: undefined },
+        target: target ? byId.get(target.id) ?? { ...target, pendingAttack: undefined } : undefined,
       }));
+      if (saved.version < 5) {
+        const { damage, range, speed } = ENEMY_ELITES.relator;
+        for (const enemy of state.enemies) {
+          if (enemy.kind === 'relator') {
+            Object.assign(enemy, { damage: Math.round(damage * PHASES[state.phase].damageScale),
+              range, speed, swing: 0, attackInterval: undefined, radius: undefined,
+              magicBlast: undefined, pendingAttack: undefined });
+          }
+        }
+        const trucks = state.enemies.filter(unit => unit.kind === 'guardiao');
+        if (state.faction === 'direita') trucks.push(...state.allies.filter(unit => unit.kind === 'escudo'));
+        for (const truck of trucks) {
+          const { range, projectile } = ENEMY_ELITES.guardiao;
+          Object.assign(truck, { range, projectile });
+        }
+        state.projectiles = state.projectiles.filter(shot => shot.fighter.kind !== 'relator');
+      }
       state.status = 'battle';
       return state;
     }

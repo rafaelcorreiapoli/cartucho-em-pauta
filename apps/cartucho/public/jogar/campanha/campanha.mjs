@@ -1,3 +1,4 @@
+import { buildingRole } from './catalogo.mjs';
 import { campaignRecord, restoreCampaign } from './progresso.mjs';
 import { BASE_X, BUILDINGS, FACTIONS, PHASES, buildingName, unitName, buildingUnlocked, constructionCost, productionInterval, advance, build, buildingUpgradeCost, buyUpgrade, startPhase, step, upgradeBuilding } from './defesa.mjs';
 
@@ -471,7 +472,7 @@ function sync() {
       button.setAttribute('aria-keyshortcuts', key.toUpperCase());
     }
     button.querySelector('small').textContent = cost;
-    button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + BUILDINGS[kind].role +
+    button.title = name + ' · ' + unitName(state.faction, kind) + ' · ' + buildingRole(state.faction, kind) +
       ' · ' + cost + ' de ouro';
     button.classList.toggle('is-affordable', gold >= cost);
     button.classList.toggle('is-unaffordable', gold < cost);

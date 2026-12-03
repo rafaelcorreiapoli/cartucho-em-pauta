@@ -541,7 +541,7 @@ test('the pastor does not attack enemies when no ally needs healing', () => {
 test('enemy specialists enter at their designated phase and use distinct animated sprites', async () => {
   assert.equal(new Set(Object.values(ELITE_SPRITES).map(sprite => sprite.file)).size, 5);
   for (const [kind, elite] of Object.entries(ENEMY_ELITES)) {
-    assert.ok(!assaultQueue(elite.phase - 2).includes(kind));
+    if (elite.phase > 1) assert.ok(!assaultQueue(elite.phase - 2).includes(kind));
     assert.ok(assaultQueue(elite.phase - 1).includes(kind));
     assert.ok(assaultQueue(29).includes(kind));
     const sprite = ELITE_SPRITES[kind];
@@ -550,6 +550,48 @@ test('enemy specialists enter at their designated phase and use distinct animate
     assert.deepEqual([sprite.walkFrames, sprite.actionFrames, sprite.deathFrames], [8, 4, 4]);
     await access(new URL('./public/jogar/campanha/arte/' + sprite.file, import.meta.url));
   }
+});
+
+test('the basic Faria Limer hits only in melee and the trucker throws a traveling tire', () => {
+  const state = startPhase();
+  state.status = 'battle';
+  state.assaultStarted = true;
+  assert.ok(assaultQueue(0).includes('relator'));
+  const enemy = (kind, x, id) => ({
+    ...ENEMY_ELITES[kind], kind, x, id, y: 250,
+    maxHp: ENEMY_ELITES[kind].hp, cooldown: 0, swing: 0,
+  });
+  const fariaLimer = enemy('relator', 225, 2);
+  const trucker = enemy('guardiao', 273, 3);
+  const ally = { ...UNITS.quartel, kind: 'quartel', id: 1, x: 200, y: 250,
+    hp: 100, maxHp: 100, cooldown: 20, swing: 0 };
+  state.allies = [ally];
+  state.enemies = [fariaLimer, trucker];
+  for (let tick = 0; tick < 8; tick++) step(state, .05);
+  assert.equal(ally.hp, 92);
+  assert.equal(state.projectiles.length, 1);
+  assert.equal(state.projectiles[0].fighter.projectile, 'tire');
+  for (let tick = 0; tick < 6; tick++) step(state, .05);
+  assert.equal(ally.hp, 79);
+});
+
+test('a tire thrown at the base still lands after resuming a saved battle', async () => {
+  const { campaignRecord, restoreCampaign } = await import('./public/jogar/campanha/progresso.mjs');
+  const state = startPhase();
+  state.status = 'battle';
+  state.assaultStarted = true;
+  state.enemies = [{
+    ...ENEMY_ELITES.guardiao, kind: 'guardiao', id: 2, x: 145, y: 250,
+    maxHp: ENEMY_ELITES.guardiao.hp, cooldown: 0, swing: 0,
+  }];
+  const hp = state.hp;
+  for (let tick = 0; tick < 7; tick++) step(state, .05);
+  assert.equal(state.hp, hp);
+  assert.equal(state.projectiles.length, 1);
+  const restored = restoreCampaign(JSON.parse(JSON.stringify(campaignRecord(state))));
+  assert.equal(restored.projectiles.length, 1);
+  for (let tick = 0; tick < 6; tick++) step(restored, .05);
+  assert.equal(restored.hp, hp - ENEMY_ELITES.guardiao.damage * .5);
 });
 
 test('the enemy prophet heals its own side and does not damage the base', () => {

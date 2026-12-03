@@ -1,15 +1,15 @@
 // Specialist IDs are stored in saved assaults. Keep them stable when names change.
 export const ENEMY_ELITES = {
   guardiao: { phase: 3, equivalent: 'escudo', name: 'Caminhoneiro',
-    hp: 112, damage: 15, range: 20, speed: 31, bodyRadius: 11, attackInterval: 1.45, gold: 10 },
+    hp: 98, damage: 13, range: 78, speed: 31, bodyRadius: 11, attackInterval: 1.65, projectile: 'tire', gold: 10 },
   motociateiro: { phase: 6, equivalent: 'movimento', name: 'Motociateiro',
     hp: 48, damage: 17, range: 19, speed: 79, charge: 1.6, attackInterval: 1.1, gold: 8 },
   fiscal: { phase: 8, equivalent: 'rede', name: 'Fiscal de corrente',
     hp: 34, damage: 13, range: 163, speed: 39, slow: .72, attackInterval: 1.6, gold: 8 },
   profeta: { phase: 12, equivalent: 'garagem', name: 'Profeta do grupo',
     hp: 48, damage: 0, heal: 25, range: 110, speed: 39, support: true, attackInterval: 1.55, gold: 10 },
-  relator: { phase: 16, equivalent: 'gabinete', name: 'Faria Limer',
-    hp: 52, damage: 16, range: 145, radius: 36, speed: 36, magicBlast: true, attackInterval: 2.2, gold: 12 },
+  relator: { phase: 1, equivalent: 'quartel', name: 'Faria Limer',
+    hp: 24, damage: 8, range: 18, speed: 54, gold: 4 },
 };
 
 export const BOSSES = {

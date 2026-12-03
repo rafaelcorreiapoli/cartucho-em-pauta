@@ -145,7 +145,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         if (event.duration) {
           projectiles.push({
             from: anchors.launch(fighter), target, duration: event.duration, time,
-            shot: event.shot, kind: fighter.kind,
+            shot: event.shot, kind: fighter.projectile ?? fighter.kind,
           });
         }
         return;
@@ -179,11 +179,25 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         const progress = Math.min(1, Math.max(0, (time - projectile.time) / projectile.duration));
         const destination = anchors.impact(projectile.target);
         const x = projectile.from.x + (destination.x - projectile.from.x) * progress;
-        const y = projectile.from.y + (destination.y - projectile.from.y) * progress;
+        const tire = projectile.kind === 'tire';
+        const y = projectile.from.y + (destination.y - projectile.from.y) * progress -
+          (tire ? Math.sin(Math.PI * progress) * 13 : 0);
         context.save();
         context.translate(x, y);
         context.rotate(Math.atan2(destination.y - projectile.from.y, destination.x - projectile.from.x));
-        if (projectile.kind === 'vigia' || projectile.kind === 'shooter') {
+        if (tire) {
+          context.rotate(progress * Math.PI * 3);
+          context.strokeStyle = '#241c17';
+          context.lineWidth = 4;
+          context.beginPath();
+          context.ellipse(0, 0, 5.5, 7, 0, 0, Math.PI * 2);
+          context.stroke();
+          context.strokeStyle = '#817468';
+          context.lineWidth = 1;
+          context.beginPath();
+          context.ellipse(0, 0, 5.5, 7, 0, -.8, 1.9);
+          context.stroke();
+        } else if (projectile.kind === 'vigia' || projectile.kind === 'shooter') {
           context.strokeStyle = '#e2c58a';
           context.lineWidth = 1.3;
           context.beginPath();

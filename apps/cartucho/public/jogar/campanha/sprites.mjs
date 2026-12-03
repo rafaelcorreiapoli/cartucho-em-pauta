@@ -32,7 +32,7 @@ export const RIGHT_SPRITES = {
 
 // The atlas files are packed facing right, like the original troop sheets.
 export const ELITE_SPRITES = {
-  guardiao: sheet('caminhoneiro', 43, [.32, .4]),
+  guardiao: sheet('caminhoneiro', 43, [.37, .53]),
   motociateiro: sheet('motociateiro', 39, [.35, .39]),
   fiscal: sheet('fiscal', 39, [.37, .53]),
   profeta: sheet('profeta', 39, [.34, .51]),
@@ -97,6 +97,7 @@ export function attackAnchor(unit, verticalScale = 1, left = true) {
 }
 
 export function impactAnchor(unit, verticalScale = 1, left = true) {
+  if (!unit.kind) return { x: unit.x, y: unit.y - 12 * verticalScale };
   const size = anchoredSprite(unit.kind, left)?.size ?? 38;
   return {
     x: unit.x,

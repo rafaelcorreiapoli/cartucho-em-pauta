@@ -1,3 +1,5 @@
+import { ENEMY_ELITES } from './fases.mjs';
+
 export const FACTIONS = {
   esquerda: {
     name: 'Frente da Esquerda', motto: 'A praça é de quem defende.',
@@ -14,13 +16,13 @@ export const FACTIONS = {
   direita: {
     name: 'Bloco da Direita', motto: 'A base está fechada no grupo.',
     buildings: {
-      quartel: ['Comitê patriota', 'Manifestante da bandeira'],
+      quartel: ['Comitê patriota', 'Faria Limer'],
       vigia: ['Canal de opinião', 'Comentarista de plantão'],
       garagem: ['Tribuna da ordem', 'Profeta do grupo'],
       escudo: ['Associação de ordem', 'Caminhoneiro'],
       movimento: ['Ponto da motociata', 'Motociateiro'],
       rede: ['Central de grupos', 'Fiscal de corrente'],
-      gabinete: ['Gabinete do bloco', 'Faria Limer'],
+      gabinete: ['Gabinete do bloco', 'Estrategista do bloco'],
     },
   },
 };
@@ -45,6 +47,18 @@ export const UNITS = {
   rede: { hp: 27, damage: 15, range: 115, radius: 42, speed: 44, row: 1, attackInterval: 1.7, lineage: 'ranged' },
   gabinete: { hp: 38, damage: 23, range: 145, radius: 36, slow: 0.7, speed: 35, row: 3, attackInterval: 2, lineage: 'magic' },
 };
+
+export function troopStats(faction, kind) {
+  if (faction === 'direita' && kind === 'escudo') {
+    const { range, projectile, attackInterval } = ENEMY_ELITES.guardiao;
+    return { ...UNITS.escudo, range, projectile, attackInterval, lineage: 'ranged' };
+  }
+  return UNITS[kind];
+}
+
+export function buildingRole(faction, kind) {
+  return faction === 'direita' && kind === 'escudo' ? 'Arremessa pneus a média distância' : BUILDINGS[kind].role;
+}
 
 export function buildingName(faction, kind) { return FACTIONS[faction].buildings[kind][0]; }
 export function unitName(faction, kind) { return FACTIONS[faction].buildings[kind][1]; }

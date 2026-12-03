@@ -1,7 +1,7 @@
 import { PHASES, BOSSES, ENEMY_ELITES } from './fases.mjs';
 export { PHASES, BOSSES, ENEMY_ELITES } from './fases.mjs';
 import { separateTroops } from './colisao.mjs';
-import { BUILDINGS, FACTIONS, UNITS, buildingUnlocked } from './catalogo.mjs';
+import { BUILDINGS, FACTIONS, UNITS, buildingUnlocked, troopStats } from './catalogo.mjs';
 export { BUILDINGS, FACTIONS, UNITS, buildingName, unitName, buildingUnlocked } from './catalogo.mjs';
 
 export const TALENT_CATEGORIES = {
@@ -169,13 +169,17 @@ export function assaultQueue(phaseIndex, fromGroup = 0) {
       .flatMap(([kind, count]) => Array.from({ length: count }, (_, index) =>
         ({ kind, order: (index + .5) / count })))
       .sort((a, b) => a.order - b.order).map(entry => entry.kind));
-  const elites = Object.entries(ENEMY_ELITES).filter(([, elite]) => elite.phase <= phaseIndex + 1);
+  const elites = Object.entries(ENEMY_ELITES).filter(([, elite]) => elite.phase > 1 && elite.phase <= phaseIndex + 1);
   if (elites.length) {
     const spacing = phaseIndex < 5 ? 22 - (phaseIndex - 2) * 3 : 12 - elites.length;
     for (let index = spacing; index < queue.length; index += spacing) {
       const [kind] = elites[Math.floor(index / spacing - 1) % elites.length];
       queue[index] = kind;
     }
+  }
+  let raiders = 0;
+  for (const [index, kind] of queue.entries()) {
+    if (kind === 'raider' && raiders++ % 2 === 0) queue[index] = 'relator';
   }
   if (phase.boss) queue.splice(Math.floor(queue.length * .78), 0, phase.boss);
   return queue;
@@ -211,7 +215,7 @@ function applyHit(state, attack, emit) {
   const { fighter, target, direction, damage, shot } = attack;
   if (!target || target.hp <= 0 || (fighter.kind === 'garagem' || fighter.support)) return;
   if (fighter.boss) emit?.({ type: 'titan-impact', x: target.x, y: target.y, radius: fighter.radius });
-  const professorBlast = fighter.kind === 'gabinete' || fighter.magicBlast;
+  const professorBlast = fighter.kind === 'gabinete';
   const radius = fighter.radius ?? (professorBlast ? UNITS.gabinete.radius : 0);
   if (professorBlast) emit?.({ type: 'professor-impact', x: target.x, y: target.y, radius });
   const opponents = direction === 1 ? state.enemies : state.allies;
@@ -241,28 +245,36 @@ function releaseAttack(state, fighter, attack, direction, emit, hitBase) {
     emit?.({ type: 'heal', fighter, target });
     return;
   }
-  const ranged = fighter.range >= 50 && target;
-  const duration = ranged ? Math.max(0.08, Math.hypot(target.x - fighter.x, target.y - fighter.y) / 420) : 0;
+  const tire = fighter.projectile === 'tire';
+  const destination = target ?? (tire && hitBase ? { x: BASE_X, y: fighter.y } : null);
+  const duration = fighter.range >= 50 && destination
+    ? Math.max(0.08, Math.hypot(destination.x - fighter.x, destination.y - fighter.y) / (tire ? 260 : 420))
+    : 0;
   const shot = state.nextShot++;
   const damage = fighter.damage * (fighter.charged ? 1 : (fighter.charge ?? 1));
   fighter.charged = true;
-  emit?.({ type: 'attack', fighter, target, duration, shot });
-  if (!target) {
+  emit?.({ type: 'attack', fighter, target: destination, duration, shot });
+  if (duration) {
+    state.projectiles.push({ fighter, target, direction, damage, remaining: duration, shot });
+  } else if (!target) {
     hitBase(damage);
     if (fighter.boss) emit?.({ type: 'titan-impact', x: BASE_X, y: fighter.y, radius: fighter.radius });
     emit?.({ type: 'base', fighter });
-  } else if (ranged) {
-    state.projectiles.push({ fighter, target, direction, damage, remaining: duration, shot });
   } else {
     applyHit(state, { fighter, target, direction, damage, shot }, emit);
   }
 }
 
-function updateProjectiles(state, dt, emit) {
+function updateProjectiles(state, dt, emit, hitBase) {
   state.projectiles = state.projectiles.filter(projectile => {
     projectile.remaining -= dt;
     if (projectile.remaining > 0) return true;
-    applyHit(state, projectile, emit);
+    if (projectile.target) {
+      applyHit(state, projectile, emit);
+    } else {
+      hitBase(projectile.damage);
+      emit?.({ type: 'base', fighter: projectile.fighter });
+    }
     emit?.({ type: 'impact', shot: projectile.shot });
     return false;
   });
@@ -336,7 +348,7 @@ function recruit(state) {
     if (!plot) continue;
     const recruits = Math.min(plot.level, 100 - state.allies.length);
     for (let index = 0; index < recruits; index++) {
-      const ally = unit(state, UNITS[plot.kind], plot.kind, BASE_X + 18 + (slot % 3) * 28);
+      const ally = unit(state, troopStats(state.faction, plot.kind), plot.kind, BASE_X + 18 + (slot % 3) * 28);
       ally.y = 179 + Math.floor(slot / 3) * 29 + (index - (recruits - 1) / 2) * 10;
       const specific = bonuses.units[plot.kind] ?? { damage: 1, health: 1, heal: 1 };
       ally.damage *= bonuses.damage * specific.damage;
@@ -354,7 +366,8 @@ export function step(state, dt, emit) {
   state.elapsed += dt;
   updateAssault(state, dt, emit);
   if (state.status !== 'battle') return;
-  updateProjectiles(state, dt, emit);
+  const hitBase = damage => { state.hp = Math.max(0, state.hp - damage * .5); };
+  updateProjectiles(state, dt, emit, hitBase);
   for (const boss of state.enemies) {
     if (!boss.summonInterval || boss.hp <= 0) continue;
     boss.summonTimer -= dt;
@@ -370,9 +383,7 @@ export function step(state, dt, emit) {
     recruit(state);
   }
   fight(state, state.allies, state.enemies, FIELD_WIDTH - 16, 1, dt, emit);
-  fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, damage => {
-    state.hp = Math.max(0, state.hp - damage * .5);
-  });
+  fight(state, state.enemies, state.allies, BASE_X, -1, dt, emit, hitBase);
   if (state.collisions) separateTroops([...state.allies, ...state.enemies], BASE_X, FIELD_WIDTH - 16);
   state.enemies = state.enemies.filter(enemy => enemy.hp > 0);
   state.allies = state.allies.filter(ally => ally.hp > 0);
