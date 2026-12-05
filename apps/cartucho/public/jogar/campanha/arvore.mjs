@@ -235,7 +235,7 @@ export function createUpgradeTree(scroller, balance, purchase) {
     restoreScroll() {
       scroller.scrollTo(scroll);
     },
-    update(state) {
+    update(state, ignoreSoulCost = false) {
       balance.textContent = state.souls.toLocaleString('pt-BR') + ' Almas';
       for (const [key, { card, trigger, status, cost, progress, maxLevel }] of cards) {
         const level = talentLevel(state.upgrades, key);
@@ -246,9 +246,11 @@ export function createUpgradeTree(scroller, balance, purchase) {
         if (price === null) reason = ranked ? 'Nível máximo' : 'Adquirida';
         else if (state.status === 'battle') reason = 'Disponível entre batalhas';
         else if (missing.length) reason = 'Faltam pré-requisitos';
-        else if (state.souls < price) reason = 'Almas insuficientes';
+        else if (!ignoreSoulCost && state.souls < price) reason = 'Almas insuficientes';
         const displayedPrice = ranked ? price : UPGRADES[key].cost;
-        cost.textContent = displayedPrice === null ? '' : displayedPrice.toLocaleString('pt-BR') + ' Almas';
+        const adminPurchase = !reason && ignoreSoulCost && state.souls < price;
+        cost.textContent = adminPurchase ? 'Grátis (ADMIN)' :
+          displayedPrice === null ? '' : displayedPrice.toLocaleString('pt-BR') + ' Almas';
         if (ranked) progress.textContent = `Nível ${level}/${maxLevel}`;
         status.textContent = reason;
         status.hidden = !reason;

@@ -174,11 +174,13 @@ export function upgradeBuilding(state, slot) {
   return true;
 }
 
-export function buyUpgrade(state, key) {
+export function buyUpgrade(state, key, ignoreSoulCost = false) {
   if (!['ready', 'intermission', 'defeat', 'victory'].includes(state.status) || !Object.hasOwn(UPGRADES, key)) return false;
   const cost = nextTalentCost(key, talentLevel(state.upgrades, key));
-  if (cost === null || missingPrerequisites(state, key).length > 0 || state.souls < cost) return false;
-  state.souls -= cost;
+  if (cost === null || missingPrerequisites(state, key).length > 0) return false;
+  const canPay = state.souls >= cost;
+  if (!canPay && !ignoreSoulCost) return false;
+  if (canPay) state.souls -= cost;
   state.upgrades.push(key);
   const bonuses = campaignBonuses(state.upgrades);
   if (state.status === 'ready') {

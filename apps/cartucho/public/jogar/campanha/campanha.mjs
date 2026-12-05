@@ -160,7 +160,7 @@ document.addEventListener('keydown', event => {
       titleOpen || menu.open || tree.open || state.status !== 'battle') return;
 
   const key = event.key.toLowerCase();
-  const control = /^[1-3]$/.test(key) ? speedButtons[Number(key) - 1] :
+  const control = speedButtons.find(button => button.dataset.speed === key) ??
     availableChoices.find(([, button]) => button.dataset.shortcut === key)?.[1];
   if (!control || control.disabled) return;
   event.preventDefault();
@@ -397,6 +397,7 @@ byId('collisions').addEventListener('click', () => {
 byId('menu-trigger').addEventListener('click', () => menu.showModal());
 const tree = byId('upgrade-tree');
 const treeExit = byId('tree-exit');
+const treeAdmin = byId('tree-admin');
 const soulReward = byId('soul-reward');
 const soulNumbers = new Intl.NumberFormat('pt-BR');
 let soulCountFrame;
@@ -439,15 +440,17 @@ function celebrateSouls() {
 }
 
 const upgrades = createUpgradeTree(byId('tree-scroll'), byId('tree-souls'), key => {
-  if (!buyUpgrade(state, key)) return;
+  if (!buyUpgrade(state, key, treeAdmin.checked)) return;
   audio.unlock();
   audio.play('talent');
   sync();
-  upgrades.update(state);
+  upgrades.update(state, treeAdmin.checked);
 });
 
+treeAdmin.addEventListener('change', () => upgrades.update(state, treeAdmin.checked));
+
 function openTree() {
-  upgrades.update(state);
+  upgrades.update(state, treeAdmin.checked);
   const nextPhase = treeNextPhase();
   treeExit.textContent = nextPhase === null ? 'Voltar à campanha' : 'Fase ' + nextPhase;
   tree.showModal();
