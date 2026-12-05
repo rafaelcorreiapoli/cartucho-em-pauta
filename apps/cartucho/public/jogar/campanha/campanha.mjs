@@ -17,7 +17,9 @@ const effects = createBattleEffects(context, audio, BASE_X, {
   impact: unit => impactAnchor(unit, spriteHeightScale, usesLeftArt(unit)),
   verticalScale: () => spriteHeightScale,
 });
-const fieldWidth = canvas.width;
+// Crop the unused ground behind the base so the wall starts at the canvas edge.
+const fieldLeft = BASE_X - 34;
+const fieldWidth = canvas.width - fieldLeft;
 const fieldHeight = canvas.height;
 let spriteHeightScale = 1;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,8 +29,10 @@ function resizeCanvas() {
   const density = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.round(width * density));
   canvas.height = Math.max(1, Math.round(height * density));
-  context.setTransform(canvas.width / fieldWidth, 0, 0, canvas.height / fieldHeight, 0, 0);
-  spriteHeightScale = (canvas.width / fieldWidth) / (canvas.height / fieldHeight);
+  const scaleX = canvas.width / fieldWidth;
+  const scaleY = canvas.height / fieldHeight;
+  context.setTransform(scaleX, 0, 0, scaleY, -fieldLeft * scaleX, 0);
+  spriteHeightScale = scaleX / scaleY;
   context.imageSmoothingQuality = 'high';
 }
 new ResizeObserver(resizeCanvas).observe(canvas);
@@ -686,12 +690,44 @@ function drawUnit(unit, enemy, y, deathAge) {
   context.restore();
 }
 
+function drawWall() {
+  const parapet = BASE_X - 12;
+  const stonePitch = 18 * spriteHeightScale;
+
+  // The cast shadow and darker outer face give the capstones height.
+  context.fillStyle = '#282c2260';
+  context.fillRect(BASE_X, 0, 8, fieldHeight);
+  context.fillStyle = '#282c2228';
+  context.fillRect(BASE_X + 8, 0, 4, fieldHeight);
+  context.fillStyle = '#30342d';
+  context.fillRect(fieldLeft, 0, BASE_X - fieldLeft, fieldHeight);
+  context.fillStyle = '#6a6c5b';
+  context.fillRect(parapet, 0, 9, fieldHeight);
+  context.fillStyle = '#b4ad96';
+  context.fillRect(fieldLeft, 0, parapet - fieldLeft, fieldHeight);
+  context.fillStyle = '#887e62';
+  context.fillRect(fieldLeft + 3, 0, 2, fieldHeight);
+
+  for (let y = 0; y < fieldHeight; y += stonePitch) {
+    context.fillStyle = '#827a65';
+    context.fillRect(fieldLeft + 5, y, parapet - fieldLeft - 5, spriteHeightScale);
+    context.fillRect(parapet, y + stonePitch / 2, 9, spriteHeightScale);
+
+    // Each raised block exposes both its pale top and its shaded side.
+    context.fillStyle = '#414539';
+    context.fillRect(parapet - 5, y, 17, stonePitch * .62);
+    context.fillStyle = '#8e8d78';
+    context.fillRect(parapet - 4, y, 13, stonePitch * .52);
+    context.fillStyle = '#d9d1b6';
+    context.fillRect(parapet - 4, y, 9, stonePitch * .39);
+    context.fillStyle = '#eee3c5';
+    context.fillRect(parapet - 4, y, 9, spriteHeightScale);
+  }
+}
+
 function draw() {
-  context.clearRect(0, 0, fieldWidth, fieldHeight);
-  context.fillStyle = '#d1d0a44a';
-  context.fillRect(BASE_X - 15, 147, 12, 195);
-  context.fillStyle = '#e7dab3';
-  for (let y = 151; y < 342; y += 16) context.fillRect(BASE_X - 16, y, 16, 5);
+  context.clearRect(fieldLeft, 0, fieldWidth, fieldHeight);
+  drawWall();
   effects.ground(drawUnit);
   const visible = [
     ...state.allies.map(unit => ({ unit, enemy: false })),

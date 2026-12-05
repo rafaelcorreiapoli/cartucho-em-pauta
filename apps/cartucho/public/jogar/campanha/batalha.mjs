@@ -94,6 +94,38 @@ export function createBattleAudio(button, musicVolume) {
   };
 }
 
+const WALL_IMPACT_DURATION = .48;
+
+function drawWallImpact(context, age, reducedMotion) {
+  const fade = 1 - age / WALL_IMPACT_DURATION;
+  context.globalAlpha = fade;
+  context.fillStyle = '#fff2ca';
+  context.beginPath();
+  context.moveTo(-7, -5);
+  context.lineTo(1, -2);
+  context.lineTo(9, -7);
+  context.lineTo(5, 0);
+  context.lineTo(10, 5);
+  context.lineTo(1, 3);
+  context.lineTo(-6, 8);
+  context.lineTo(-4, 1);
+  context.closePath();
+  context.fill();
+
+  const spread = reducedMotion ? 8 : 4 + (1 - fade) * 24;
+  for (let index = 0; index < 5; index++) {
+    const angle = (index - 2) * .48;
+    const distance = spread * (index % 2 ? .75 : 1);
+    const x = 3 + Math.cos(angle) * distance;
+    const y = Math.sin(angle) * distance;
+    context.globalAlpha = fade * .65;
+    context.fillStyle = index % 2 ? '#a99470' : '#dfcaaa';
+    context.beginPath();
+    context.arc(x, y, 2 + (1 - fade) * 2, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
 export function createBattleEffects(context, audio, baseX, anchors) {
   let time = 0;
   let hits = [];
@@ -117,7 +149,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
         if (time - startedAt >= 1.1 || target.hp <= 0) heals.delete(target);
       }
       bursts = bursts.filter(burst => time - burst.time < 1.1);
-      hits = hits.filter(hit => time - hit.time < 0.32);
+      hits = hits.filter(hit => time - hit.time < (hit.wall ? WALL_IMPACT_DURATION : .32));
       deaths = deaths.filter(death => time - death.time < 4);
     },
     emit(event) {
@@ -153,7 +185,7 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       const point = target ? anchors.impact(target) : { x: baseX, y: unitY(fighter) };
       hits.push({
         x: point.x, y: point.y,
-        blood: Boolean(target), time,
+        wall: event.type === 'base', time,
       });
     },
     ground(drawCorpse) {
@@ -291,9 +323,17 @@ export function createBattleEffects(context, audio, baseX, anchors) {
       }
       for (const hit of hits) {
         const age = time - hit.time;
+        if (hit.wall) {
+          context.save();
+          context.translate(hit.x, hit.y);
+          context.scale(1, anchors.verticalScale());
+          drawWallImpact(context, age, reducedMotion);
+          context.restore();
+          continue;
+        }
         context.globalAlpha = 1 - age / 0.32;
         const spread = reducedMotion ? 0 : age * 45;
-        context.fillStyle = hit.blood ? '#a22e28' : '#f9daa1';
+        context.fillStyle = '#a22e28';
         for (let index = 0; index < 5; index++) {
           const angle = index * 1.8;
           context.beginPath();
